@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Radar da Residência: demonstração</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  [hidden] { display: none !important; }
+  /* Layout: app de coluna única (máx. 520px), cabeçalho fixo com cidade e abas, lista de cartões, gaveta de detalhes e painel de filtros. */
+  :root {
+    --bg: #F4F6FA;
+    --surface: #FFFFFF;
+    --ink: #0F172A;
+    --muted: #5B6475;
+    --line: #E2E6EE;
+    --line-soft: #EEF2F7;
+    --chip: #F1F5F9;
+    --chip-ink: #334155;
+    --accent: #1D4ED8;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #E7EEFF;
+    --accent-soft-ink: #1E3A8A;
+    --warn: #C2410C;
+    --warn-soft: #FFF1E6;
+    --warn-soft-ink: #9A3412;
+    --hero: #0F172A;
+    --hero-ink: #FFFFFF;
+    --hero-muted: #CBD5E1;
+    --scrim: rgba(15, 23, 42, 0.55);
+    --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0B1120; --surface: #131B2E; --ink: #E7ECF5; --muted: #9AA6BC; --line: #26314A; --line-soft: #1C2640;
+      --chip: #1C2640; --chip-ink: #C9D3E6; --accent: #6E95FF; --accent-ink: #0B1120; --accent-soft: #1B2A55; --accent-soft-ink: #C7D7FF;
+      --warn: #FB923C; --warn-soft: #3A1E0E; --warn-soft-ink: #FDBA74; --hero: #1B2A55; --hero-ink: #FFFFFF; --hero-muted: #C7D7FF;
+      --scrim: rgba(0, 0, 0, 0.6); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0B1120; --surface: #131B2E; --ink: #E7ECF5; --muted: #9AA6BC; --line: #26314A; --line-soft: #1C2640;
+    --chip: #1C2640; --chip-ink: #C9D3E6; --accent: #6E95FF; --accent-ink: #0B1120; --accent-soft: #1B2A55; --accent-soft-ink: #C7D7FF;
+    --warn: #FB923C; --warn-soft: #3A1E0E; --warn-soft-ink: #FDBA74; --hero: #1B2A55; --hero-ink: #FFFFFF; --hero-muted: #C7D7FF;
+    --scrim: rgba(0, 0, 0, 0.6); color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--bg); }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  .app { max-width: 520px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+
+  .demo-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 70; margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); background: #B91C1C; color: #FFFFFF; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 2px; text-align: center; }
+  .demo-bar strong { font-family: var(--font-display); font-size: 18px; letter-spacing: 0.02em; }
+  .demo-bar span { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .locked { min-height: 80vh; display: grid; place-items: center; text-align: center; padding: 40px 8px; }
+  .locked-box { display: grid; gap: 14px; max-width: 34ch; }
+  .locked-box h2 { margin: 0; font-family: var(--font-display); font-size: 28px; color: #B91C1C; }
+  .locked-box p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink); }
+  .cta.off { background: var(--chip); color: var(--muted); cursor: default; }
+  .top { position: static; }
+  /* Cabeçalho */
+  .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: var(--bg); padding-block: 16px 10px; display: grid; gap: 12px; }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .brand h1 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  .sync { font-size: 12px; color: var(--muted); }
+  .icon-btn { width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; position: relative; }
+  [hidden] { display: none !important; }
+  .icon-btn .count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+
+  .place { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; text-align: left; width: 100%; }
+  .place svg { flex-shrink: 0; }
+  .place-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .place-label { font-size: 12px; color: var(--muted); }
+  .place-city { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+  .tab { border: none; background: transparent; border-radius: 10px; min-height: 40px; padding: 6px 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  .tab .n { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+  .active-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Lista */
+  .summary { font-size: 13px; color: var(--muted); margin: 6px 2px 10px; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .section-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 14px 2px 2px; }
+  .card { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; cursor: pointer; text-align: left; width: 100%; }
+  .card:hover { border-color: var(--accent); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .card-title { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .card-title strong { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .card-title span { font-size: 13px; color: var(--muted); }
+  .deadline { flex-shrink: 0; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .deadline.urgent { background: var(--warn-soft); color: var(--warn-soft-ink); }
+  .deadline.soon { background: var(--accent-soft); color: var(--accent-soft-ink); }
+  .deadline.calm { background: var(--chip); color: var(--chip-ink); }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; font-weight: 500; padding: 4px 9px; border-radius: 8px; background: var(--chip); color: var(--chip-ink); }
+  .tag.new { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .tag.dist { background: var(--accent-soft); color: var(--accent-soft-ink); font-variant-numeric: tabular-nums; }
+
+  .empty { text-align: center; padding: 36px 20px; color: var(--muted); font-size: 14px; line-height: 1.5; background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
+  .empty p { margin: 0 auto; max-width: 34ch; }
+
+  /* Calendário */
+  .cal { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: grid; gap: 8px; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; }
+  .cal-head strong { font-size: 16px; text-transform: capitalize; }
+  .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+  .cal-week span { font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+  .cal-grid { row-gap: 4px; }
+  .day { height: 44px; border: none; border-radius: 12px; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .day.today { box-shadow: inset 0 0 0 1px var(--accent); }
+  .day.sel { background: var(--ink); color: var(--bg); font-weight: 700; }
+  .dots { display: flex; gap: 3px; height: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 3px; }
+  .dot.ins { background: var(--warn); }
+  .dot.prova { background: var(--accent); }
+  .legend { display: flex; gap: 16px; justify-content: center; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Gaveta e painel */
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 80; }
+  .sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; background: var(--bg); border-radius: 22px 22px 0 0; z-index: 81; padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); animation: up 0.25s ease-out; }
+  @keyframes up { from { transform: translateX(-50%) translateY(40px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; text-wrap: balance; }
+  .sheet-head p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+  .banner { display: flex; align-items: center; gap: 10px; background: var(--warn-soft); color: var(--warn-soft-ink); border-radius: 14px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .banner.info { background: var(--accent-soft); color: var(--accent-soft-ink); }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .fact { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fact span { font-size: 12px; color: var(--muted); }
+  .fact strong { font-family: var(--font-display); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+  .block { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; display: grid; gap: 8px; }
+  .block h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .block p { margin: 0; font-size: 14px; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+  .row:first-of-type { border-top: none; }
+  .row span:last-child { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .cta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 700; text-decoration: none; margin-top: 6px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+
+  .field { display: grid; gap: 8px; margin-bottom: 16px; }
+  .field > label, .field > .label { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .select { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 0 12px; font-size: 15px; width: 100%; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { min-height: 38px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--chip-ink); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .radius-out { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); text-transform: none; letter-spacing: 0; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .sheet-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
+  .btn { min-height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="demo-bar" role="alert"><strong>LINK DE DEMONSTRAÇÃO</strong><span id="demo-left">Calculando o tempo restante…</span></div>
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <h1>Radar da Residência</h1>
+        <span class="sync" id="sync">Carregando processos seletivos…</span>
+      </div>
+      <button type="button" class="icon-btn" id="open-filters" aria-label="Filtros">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"></path><path d="M7 12h10"></path><path d="M10 18h4"></path></svg>
+        <span class="count" id="filter-count" hidden>0</span>
+      </button>
+    </div>
+    <button type="button" class="place" id="open-place">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+      <span class="place-text">
+        <span class="place-label">Mais perto de</span>
+        <span class="place-city" id="place-city">Escolha sua cidade</span>
+      </span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </button>
+    <div class="tabs" role="tablist" aria-label="Situação">
+      <button type="button" class="tab" role="tab" data-tab="novos" aria-selected="false">Novos <span class="n" id="n-novos"></span></button>
+      <button type="button" class="tab" role="tab" data-tab="abertos" aria-selected="true">Abertos <span class="n" id="n-abertos"></span></button>
+      <button type="button" class="tab" role="tab" data-tab="andamento" aria-selected="false">Andamento <span class="n" id="n-andamento"></span></button>
+      <button type="button" class="tab" role="tab" data-tab="calendario" aria-selected="false">Agenda</button>
+    </div>
+    <div class="active-filters" id="active-filters"></div>
+  </header>
+
+  <main id="view"></main>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></div>
+
+<script>
+const DADOS = [{"titulo": "Hospital Angelina Caron 2027", "instituicao": "Hospital Angelina Caron", "locais": [{"cidade": "Campina Grande do Sul", "uf": "PR", "lat": -25.31, "lon": -49.06}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-09-04", "inscricaoFim": "2026-12-03", "cronograma": [{"label": "Inscrições", "data": "4 set 2026 a 3 dez 2026"}, {"label": "Prova", "data": "19 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-filantropico", "provaData": "2026-12-19", "observacao": "Região metropolitana de Curitiba.", "cargaInicial": true, "_id": "angelina-caron-2027"}, {"titulo": "CERMAM 2027 (Amazonas)", "instituicao": "CERMAM", "locais": [{"cidade": "Manaus", "uf": "AM", "lat": -3.12, "lon": -60.02}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-11-10", "inscricaoFim": "2026-11-30", "cronograma": [{"label": "Inscrições", "data": "10 nov 2026 a 30 nov 2026"}, {"label": "Prova", "data": "10 jan 2027"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "provaData": "2027-01-10", "cargaInicial": true, "_id": "cermam-2027"}, {"titulo": "Famema 2027", "instituicao": "Faculdade de Medicina de Marília", "locais": [{"cidade": "Marília", "uf": "SP", "lat": -22.21, "lon": -49.95}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-09", "inscricaoFim": "2026-10-27", "cronograma": [{"label": "Inscrições", "data": "9 out 2026 a 27 out 2026"}, {"label": "Prova", "data": "8 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-estadual", "provaData": "2026-12-08", "cargaInicial": true, "_id": "famema-2027"}, {"titulo": "Hospital Alemão Oswaldo Cruz 2027", "instituicao": "Hospital Alemão Oswaldo Cruz", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-09-22", "inscricaoFim": "2026-12-10", "cronograma": [{"label": "Inscrições", "data": "22 set 2026 a 10 dez 2026"}, {"label": "Prova", "data": "10 jan 2027"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-privado", "provaData": "2027-01-10", "cargaInicial": true, "_id": "haoc-2027"}, {"titulo": "HPEV 2027 (São Paulo)", "instituicao": "HPEV", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-11-11", "inscricaoFim": "2026-12-04", "cronograma": [{"label": "Inscrições", "data": "11 nov 2026 a 4 dez 2026"}, {"label": "Prova", "data": "16 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "provaData": "2026-12-16", "cargaInicial": true, "_id": "hpev-2027"}, {"titulo": "Hospital Universitário de Vassouras 2027 (R1)", "instituicao": "Hospital Universitário de Vassouras", "locais": [{"cidade": "Vassouras", "uf": "RJ", "lat": -22.4, "lon": -43.66}], "acesso": ["direto"], "especialidades": [], "inscricaoInicio": "2026-12-10", "inscricaoFim": "2027-01-10", "cronograma": [{"label": "Inscrições", "data": "10 dez 2026 a 10 jan 2027"}], "fonte": "Calendário IPM Educação (atualizado em 25/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-particular", "provaTexto": "Nota do ENAMED/ENARE", "taxa": "R$ 480", "observacao": "Seleção pela nota do ENAMED (prova de 13/09/2026).", "cargaInicial": true, "_id": "huv-2027"}, {"titulo": "IDOR 2027: seleção unificada", "instituicao": "Instituto D'Or de Pesquisa e Ensino (Rede D'Or)", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}, {"cidade": "Rio de Janeiro", "uf": "RJ", "lat": -22.91, "lon": -43.17}, {"cidade": "Belo Horizonte", "uf": "MG", "lat": -19.92, "lon": -43.94}, {"cidade": "Maceió", "uf": "AL", "lat": -9.67, "lon": -35.74}, {"cidade": "Aracaju", "uf": "SE", "lat": -10.91, "lon": -37.07}, {"cidade": "São Luís", "uf": "MA", "lat": -2.53, "lon": -44.3}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-23", "inscricaoFim": "2026-12-07", "cronograma": [{"label": "Inscrições", "data": "23 out 2026 a 7 dez 2026"}, {"label": "Prova", "data": "12 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026) e Estratégia MED", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-privado", "provaData": "2026-12-12", "observacao": "A fonte lista hospitais em SP, RJ, MG, AL, SE e MA; confira no edital quais programas existem em cada cidade.", "cargaInicial": true, "_id": "idor-2027"}, {"titulo": "Hospital IGESP 2027", "instituicao": "Hospital IGESP", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-09-13", "inscricaoFim": "2026-12-27", "cronograma": [{"label": "Inscrições", "data": "13 set 2026 a 27 dez 2026"}, {"label": "Prova", "data": "9 jan 2027"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-privado", "provaData": "2027-01-09", "observacao": "Provas em 9 e 10 de janeiro de 2027.", "cargaInicial": true, "_id": "igesp-2027"}, {"titulo": "IPSEMG 2027", "instituicao": "Hospital Governador Israel Pinheiro (IPSEMG)", "locais": [{"cidade": "Belo Horizonte", "uf": "MG", "lat": -19.92, "lon": -43.94}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-09-28", "inscricaoFim": "2026-11-05", "cronograma": [{"label": "Inscrições", "data": "28 set 2026 a 5 nov 2026"}, {"label": "Prova", "data": "6 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-publico", "provaData": "2026-12-06", "cargaInicial": true, "_id": "ipsemg-2027"}, {"titulo": "Santa Casa de São Paulo 2027", "instituicao": "Irmandade da Santa Casa de Misericórdia de São Paulo", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-05", "inscricaoFim": "2026-11-04", "cronograma": [{"label": "Inscrições", "data": "5 out 2026 a 4 nov 2026"}, {"label": "Prova", "data": "5 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-filantropico", "provaData": "2026-12-05", "cargaInicial": true, "_id": "iscmsp-2027"}, {"titulo": "PRMMT 2027 (Mato Grosso)", "instituicao": "Programa de Residência Médica de Mato Grosso: seleção unificada de 7 instituições", "locais": [{"cidade": "Cuiabá", "uf": "MT", "lat": -15.6, "lon": -56.1}, {"cidade": "Várzea Grande", "uf": "MT", "lat": -15.65, "lon": -56.13}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-09-28", "inscricaoFim": "2026-11-03", "cronograma": [{"label": "Inscrições", "data": "28 set 2026 a 3 nov 2026"}, {"label": "Prova", "data": "22 nov 2026"}], "fonte": "Calendário IPM Educação (atualizado em 25/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "selecao-unificada", "provaData": "2026-11-22", "taxa": "R$ 435 + R$ 315 por instituição", "observacao": "Prova realizada em 22/11/2026; acompanhe o resultado pelo edital.", "cargaInicial": true, "_id": "prmmt-2027"}, {"titulo": "PSU-AL 2027 (Alagoas)", "instituicao": "Processo Seletivo Unificado de Alagoas", "locais": [{"cidade": "Maceió", "uf": "AL", "lat": -9.67, "lon": -35.74}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-11-26", "inscricaoFim": "2027-01-06", "cronograma": [{"label": "Inscrições", "data": "26 nov 2026 a 6 jan 2027"}, {"label": "Prova", "data": "24 jan 2027"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "selecao-unificada", "provaData": "2027-01-24", "_id": "psu-al-2027"}, {"titulo": "PSU-GO 2027", "instituicao": "Processo Seletivo Unificado de Goiás", "locais": [{"cidade": "Goiânia", "uf": "GO", "lat": -16.69, "lon": -49.25}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-07", "inscricaoFim": "2026-10-20", "cronograma": [{"label": "Inscrições", "data": "7 out 2026 a 20 out 2026"}, {"label": "Prova", "data": "29 nov 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "selecao-unificada", "provaData": "2026-11-29", "cargaInicial": true, "_id": "psu-go-2027"}, {"titulo": "PUC-Campinas 2027", "instituicao": "Pontifícia Universidade Católica de Campinas", "locais": [{"cidade": "Campinas", "uf": "SP", "lat": -22.91, "lon": -47.06}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-01", "inscricaoFim": "2026-11-10", "cronograma": [{"label": "Inscrições", "data": "1 out 2026 a 10 nov 2026"}, {"label": "Prova", "data": "8 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-particular", "provaData": "2026-12-08", "cargaInicial": true, "_id": "puc-campinas-2027"}, {"titulo": "Santa Casa de Maceió 2027", "instituicao": "Santa Casa de Misericórdia de Maceió", "locais": [{"cidade": "Maceió", "uf": "AL", "lat": -9.67, "lon": -35.74}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-04", "inscricaoFim": "2026-12-27", "cronograma": [{"label": "Inscrições", "data": "4 out 2026 a 27 dez 2026"}, {"label": "Prova", "data": "17 jan 2027"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-filantropico", "provaData": "2027-01-17", "cargaInicial": true, "_id": "scm-maceio-2027"}, {"titulo": "SES-DF 2027", "instituicao": "Secretaria de Estado de Saúde do Distrito Federal", "locais": [{"cidade": "Brasília", "uf": "DF", "lat": -15.79, "lon": -47.88}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-01", "inscricaoFim": "2026-11-18", "cronograma": [{"label": "Inscrições", "data": "1 out 2026 a 18 nov 2026"}, {"label": "Prova", "data": "12 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "secretaria-saude", "provaData": "2026-12-12", "cargaInicial": true, "_id": "ses-df-2027"}, {"titulo": "SES-GO 2027", "instituicao": "Secretaria de Estado da Saúde de Goiás", "locais": [{"cidade": "Goiânia", "uf": "GO", "lat": -16.69, "lon": -49.25}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-05", "inscricaoFim": "2026-11-03", "cronograma": [{"label": "Inscrições", "data": "5 out 2026 a 3 nov 2026"}, {"label": "Prova", "data": "6 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "secretaria-saude", "provaData": "2026-12-06", "cargaInicial": true, "_id": "ses-go-2027"}, {"titulo": "SES-PE 2027", "instituicao": "Secretaria Estadual de Saúde de Pernambuco", "locais": [{"cidade": "Recife", "uf": "PE", "lat": -8.05, "lon": -34.88}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-21", "inscricaoFim": "2026-11-11", "cronograma": [{"label": "Inscrições", "data": "21 out 2026 a 11 nov 2026"}, {"label": "Prova", "data": "20 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "secretaria-saude", "provaData": "2026-12-20", "cargaInicial": true, "_id": "ses-pe-2027"}, {"titulo": "SES-RJ 2027", "instituicao": "Secretaria de Estado de Saúde do Rio de Janeiro", "locais": [{"cidade": "Rio de Janeiro", "uf": "RJ", "lat": -22.91, "lon": -43.17}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-11-03", "inscricaoFim": "2026-11-19", "cronograma": [{"label": "Inscrições", "data": "3 nov 2026 a 19 nov 2026"}, {"label": "Prova", "data": "13 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026) e Estratégia MED", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "secretaria-saude", "provaData": "2026-12-13", "vagas": "142", "cargaInicial": true, "_id": "ses-rj-2027"}, {"titulo": "SUS-SP 2027", "instituicao": "Processo seletivo unificado da Secretaria de Estado da Saúde de São Paulo", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-20", "inscricaoFim": "2026-11-05", "cronograma": [{"label": "Inscrições", "data": "20 out 2026 a 5 nov 2026"}, {"label": "Prova", "data": "13 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "secretaria-saude", "provaData": "2026-12-13", "cargaInicial": true, "_id": "sus-sp-2027"}, {"titulo": "UEM 2027", "instituicao": "Universidade Estadual de Maringá", "locais": [{"cidade": "Maringá", "uf": "PR", "lat": -23.42, "lon": -51.94}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-09-28", "inscricaoFim": "2026-10-30", "cronograma": [{"label": "Inscrições", "data": "28 set 2026 a 30 out 2026"}, {"label": "Prova", "data": "8 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-estadual", "provaData": "2026-12-08", "cargaInicial": true, "_id": "uem-2027"}, {"titulo": "UEPA 2027", "instituicao": "Universidade do Estado do Pará", "locais": [{"cidade": "Belém", "uf": "PA", "lat": -1.46, "lon": -48.5}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-11-13", "inscricaoFim": "2026-11-26", "cronograma": [{"label": "Inscrições", "data": "13 nov 2026 a 26 nov 2026"}, {"label": "Prova", "data": "17 jan 2027"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-estadual", "provaData": "2027-01-17", "cargaInicial": true, "_id": "uepa-2027"}, {"titulo": "Unesp 2027", "instituicao": "Universidade Estadual Paulista (Faculdade de Medicina de Botucatu)", "locais": [{"cidade": "Botucatu", "uf": "SP", "lat": -22.89, "lon": -48.44}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-20", "inscricaoFim": "2026-11-06", "cronograma": [{"label": "Inscrições", "data": "20 out 2026 a 6 nov 2026"}, {"label": "Prova", "data": "12 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-estadual", "provaData": "2026-12-12", "cargaInicial": true, "_id": "unesp-2027"}, {"titulo": "UNIFAE 2027", "instituicao": "Centro Universitário UNIFAE", "locais": [{"cidade": "São João da Boa Vista", "uf": "SP", "lat": -21.97, "lon": -46.8}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-26", "inscricaoFim": "2027-01-22", "cronograma": [{"label": "Inscrições", "data": "26 out 2026 a 22 jan 2027"}], "fonte": "Calendário IPM Educação (atualizado em 25/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-particular", "provaTexto": "Nota do ENAMED/ENARE", "taxa": "R$ 450", "observacao": "Seleção pela nota do ENAMED (prova de 13/09/2026).", "cargaInicial": true, "_id": "unifae-2027"}, {"titulo": "UNIFEBE 2027", "instituicao": "Centro Universitário de Brusque (UNIFEBE)", "locais": [{"cidade": "Brusque", "uf": "SC", "lat": -27.1, "lon": -48.92}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-11-17", "inscricaoFim": "2027-01-15", "cronograma": [{"label": "Inscrições", "data": "17 nov 2026 a 15 jan 2027"}], "fonte": "Calendário IPM Educação (atualizado em 25/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-particular", "provaTexto": "Nota do ENAMED/ENARE", "taxa": "R$ 200", "observacao": "Seleção pela nota do ENAMED ou do ENARE (provas de 13/09/2026).", "cargaInicial": true, "_id": "unifebe-2027"}, {"titulo": "Hospital Beneficente UNIMAR 2027", "instituicao": "Hospital Beneficente UNIMAR", "locais": [{"cidade": "Marília", "uf": "SP", "lat": -22.21, "lon": -49.95}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-06-17", "inscricaoFim": "2026-12-08", "cronograma": [{"label": "Inscrições", "data": "17 jun 2026 a 8 dez 2026"}], "fonte": "Calendário IPM Educação (atualizado em 25/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "hospital-filantropico", "provaTexto": "Nota do ENAMED/ENARE", "taxa": "R$ 500", "observacao": "Seleção pela nota do ENAMED (prova de 13/09/2026), sem prova própria.", "cargaInicial": true, "_id": "unimar-2027"}, {"titulo": "USP São Paulo 2027 (FMUSP)", "instituicao": "Universidade de São Paulo", "locais": [{"cidade": "São Paulo", "uf": "SP", "lat": -23.55, "lon": -46.63}], "acesso": [], "especialidades": [], "inscricaoInicio": "2026-10-06", "inscricaoFim": "2026-10-26", "cronograma": [{"label": "Inscrições", "data": "6 out 2026 a 26 out 2026"}, {"label": "Prova", "data": "6 dez 2026"}], "fonte": "Calendário de residência da Medway (atualizado em 11/11/2026)", "adicionadoEm": "2026-11-26", "verificadoEm": "2026-11-26", "tipoInstituicao": "universidade-estadual", "provaData": "2026-12-06", "cargaInicial": true, "_id": "usp-sp-2027"}];
+(function () {
+  // ---------- Cidades de referência (para a distância) ----------
+  const CIDADES = [
+    ['Rio Branco','AC',-9.97,-67.81],['Maceió','AL',-9.67,-35.74],['Macapá','AP',0.03,-51.07],['Manaus','AM',-3.12,-60.02],
+    ['Salvador','BA',-12.97,-38.50],['Feira de Santana','BA',-12.27,-38.97],['Fortaleza','CE',-3.73,-38.53],['Brasília','DF',-15.79,-47.88],
+    ['Vitória','ES',-20.32,-40.34],['Goiânia','GO',-16.69,-49.25],['Anápolis','GO',-16.33,-48.95],['São Luís','MA',-2.53,-44.30],['Imperatriz','MA',-5.52,-47.48],
+    ['Cuiabá','MT',-15.60,-56.10],['Várzea Grande','MT',-15.65,-56.13],['Cáceres','MT',-16.07,-57.68],['Sinop','MT',-11.86,-55.50],['Rondonópolis','MT',-16.47,-54.64],
+    ['Tangará da Serra','MT',-14.62,-57.49],['Barra do Garças','MT',-15.89,-52.26],['Alta Floresta','MT',-9.87,-56.09],['Diamantino','MT',-14.41,-56.44],['Pontes e Lacerda','MT',-15.23,-59.35],
+    ['Campo Grande','MS',-20.47,-54.62],['Dourados','MS',-22.22,-54.81],['Belo Horizonte','MG',-19.92,-43.94],['Uberlândia','MG',-18.92,-48.28],['Juiz de Fora','MG',-21.76,-43.35],['Montes Claros','MG',-16.73,-43.86],
+    ['Belém','PA',-1.46,-48.50],['Santarém','PA',-2.44,-54.71],['João Pessoa','PB',-7.12,-34.86],['Campina Grande','PB',-7.23,-35.88],['Curitiba','PR',-25.43,-49.27],['Londrina','PR',-23.31,-51.16],['Maringá','PR',-23.42,-51.94],['Cascavel','PR',-24.96,-53.46],
+    ['Recife','PE',-8.05,-34.88],['Teresina','PI',-5.09,-42.80],['Rio de Janeiro','RJ',-22.91,-43.17],['Niterói','RJ',-22.88,-43.10],['Natal','RN',-5.79,-35.21],['Porto Alegre','RS',-30.03,-51.23],['Pelotas','RS',-31.77,-52.34],
+    ['Porto Velho','RO',-8.76,-63.90],['Ji-Paraná','RO',-10.88,-61.95],['Boa Vista','RR',2.82,-60.67],['Florianópolis','SC',-27.60,-48.55],['Joinville','SC',-26.30,-48.85],['Blumenau','SC',-26.92,-49.07],
+    ['São Paulo','SP',-23.55,-46.63],['Campinas','SP',-22.91,-47.06],['Ribeirão Preto','SP',-21.18,-47.81],['Botucatu','SP',-22.89,-48.44],['São José do Rio Preto','SP',-20.82,-49.38],['Marília','SP',-22.21,-49.95],['Sorocaba','SP',-23.50,-47.46],['Santos','SP',-23.96,-46.33],
+    ['Aracaju','SE',-10.91,-37.07],['Palmas','TO',-10.18,-48.33],['Araguaína','TO',-7.19,-48.21]
+  ].map(([nome, uf, lat, lon]) => ({ nome, uf, lat, lon, id: nome + '|' + uf }));
+
+  const TIPOS = {
+    'universidade-federal': 'Universidade federal', 'universidade-estadual': 'Universidade estadual', 'universidade-municipal': 'Universidade municipal',
+    'universidade-particular': 'Universidade particular', 'hospital-publico': 'Hospital público', 'hospital-privado': 'Hospital privado',
+    'hospital-filantropico': 'Hospital filantrópico', 'secretaria-saude': 'Secretaria de saúde', 'selecao-unificada': 'Seleção unificada'
+  };
+  const ACESSO = { 'direto': 'Acesso direto', 'pre-requisito': 'Pré-requisito' };
+  const ESPECIALIDADES_BASE = ['Clínica Médica','Cirurgia Geral','Pediatria','Ginecologia e Obstetrícia','Medicina de Família e Comunidade','Psiquiatria','Anestesiologia','Ortopedia e Traumatologia','Medicina Intensiva','Medicina de Emergência','Radiologia','Oftalmologia','Dermatologia','Neurologia','Cardiologia','Infectologia'];
+  const RAIOS = [300, 600, 1000, 1500, 2500, 0]; // 0 = sem limite
+  const STORE = 'radar-residencia-v1';
+
+  // ---------- Estado ----------
+  let processos = [];
+  let meta = null;
+  let loaded = false;
+  let prefs = { cidade: 'Cáceres|MT', raio: 0, esp: [], acesso: 'todos', tipos: [], tab: 'abertos', vistos: {} };
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') prefs = Object.assign(prefs, s); } catch (e) {}
+  if (!prefs.vistos || typeof prefs.vistos !== 'object') prefs.vistos = {};
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) {} }
+  let calMonth = null, calSel = null;
+
+  // ---------- Utilidades ----------
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const safeUrl = (u) => typeof u === 'string' && /^https:\/\//i.test(u) ? u : null;
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const today = startOfDay(new Date());
+  function parse(iso) { if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null; const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); }
+  function days(iso) { const d = parse(iso); return d ? Math.round((d - today) / 86400000) : null; }
+  function fmt(iso, withYear) { const d = parse(iso); if (!d) return ''; return d.toLocaleDateString('pt-BR', withYear ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short' }).replace(/\./g, ''); }
+  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  function cidadeAtual() { return CIDADES.find((c) => c.id === prefs.cidade) || CIDADES.find((c) => c.id === 'Cáceres|MT'); }
+  function haversine(a, b) { const R = 6371, r = Math.PI / 180; const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r; const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+  function distancia(p) {
+    if (p.nacional) return { km: 0, label: 'Nacional', local: null };
+    const c = cidadeAtual();
+    let best = null;
+    arr(p.locais).forEach((l) => { const lat = Number(l && l.lat), lon = Number(l && l.lon); if (!Number.isFinite(lat) || !Number.isFinite(lon)) return; const km = haversine(c, { lat, lon }); if (!best || km < best.km) best = { km, local: l }; });
+    if (!best) return { km: Infinity, label: 'Local a confirmar', local: null };
+    const km = Math.round(best.km);
+    return { km, label: km < 15 ? 'Na sua cidade' : (km.toLocaleString('pt-BR') + ' km'), local: best.local };
+  }
+
+  function situacao(p) {
+    const ini = days(p.inscricaoInicio), fim = days(p.inscricaoFim), prova = days(p.provaData), res = days(p.resultadoData);
+    if (p.situacao === 'encerrado') return 'encerrado';
+    if (fim !== null && fim >= 0) return ini !== null && ini > 0 ? 'embreve' : 'aberto';
+    if (fim === null && p.situacao === 'aberto') return 'aberto';
+    if ((prova !== null && prova >= 0) || (res !== null && res >= 0)) return 'andamento';
+    return 'encerrado';
+  }
+  function isNovo(p) {
+    if (p.cargaInicial || prefs.vistos[p._id]) return false;
+    const a = days(p.adicionadoEm);
+    return a !== null && a >= -7 && situacao(p) !== 'encerrado';
+  }
+
+  function passaFiltros(p, d) {
+    if (prefs.raio > 0 && d.km !== Infinity && !p.nacional && d.km > prefs.raio) return false;
+    if (prefs.acesso !== 'todos') { const ac = arr(p.acesso); if (ac.length && !ac.includes(prefs.acesso)) return false; }
+    if (prefs.tipos.length && !prefs.tipos.includes(p.tipoInstituicao)) return false;
+    if (prefs.esp.length) { const es = arr(p.especialidades).map(norm); if (es.length && !prefs.esp.some((e) => es.includes(norm(e)))) return false; }
+    return true;
+  }
+
+  function itens() {
+    return processos.map((p) => { const d = distancia(p); return { p, d, sit: situacao(p), novo: isNovo(p), ok: passaFiltros(p, d) }; })
+      .filter((x) => x.ok)
+      .sort((a, b) => (a.d.km - b.d.km) || ((days(a.p.inscricaoFim) ?? 9999) - (days(b.p.inscricaoFim) ?? 9999)));
+  }
+
+  // ---------- Render ----------
+  function prazoChip(x) {
+    if (x.sit === 'embreve') { const n = days(x.p.inscricaoInicio); return `<span class="deadline calm">Abre em ${n} dia${n === 1 ? '' : 's'}</span>`; }
+    if (x.sit === 'aberto') {
+      const n = days(x.p.inscricaoFim);
+      if (n === null) return '<span class="deadline calm">Inscrições abertas</span>';
+      const cls = n <= 3 ? 'urgent' : n <= 14 ? 'soon' : 'calm';
+      return `<span class="deadline ${cls}">${n === 0 ? 'Fecha hoje' : n === 1 ? 'Fecha amanhã' : 'Fecha em ' + n + ' dias'}</span>`;
+    }
+    if (x.sit === 'andamento') { const n = days(x.p.provaData); return n !== null && n >= 0 ? `<span class="deadline ${n <= 7 ? 'urgent' : 'soon'}">Prova ${n === 0 ? 'hoje' : 'em ' + n + ' dias'}</span>` : '<span class="deadline calm">Aguardando resultado</span>'; }
+    return '<span class="deadline calm">Encerrado</span>';
+  }
+  function localTexto(x) {
+    const l = x.d.local;
+    const n = arr(x.p.locais).length;
+    if (x.p.nacional) return 'Vários estados';
+    if (!l) return esc(x.p.uf || 'Local a confirmar');
+    return esc(l.cidade) + ' · ' + esc(l.uf) + (n > 1 ? ' e mais ' + (n - 1) : '');
+  }
+  function cardHtml(x) {
+    const p = x.p;
+    const tags = [];
+    if (x.novo) tags.push('<span class="tag new">Novo</span>');
+    tags.push(`<span class="tag dist">${esc(x.d.label)}</span>`);
+    if (TIPOS[p.tipoInstituicao]) tags.push(`<span class="tag">${esc(TIPOS[p.tipoInstituicao])}</span>`);
+    const ac = arr(p.acesso).map((a) => ACESSO[a]).filter(Boolean);
+    if (ac.length) tags.push(`<span class="tag">${esc(ac.join(' e '))}</span>`);
+    return `<button type="button" class="card" data-id="${esc(p._id)}">
+      <span class="card-head">
+        <span class="card-title"><strong>${esc(p.titulo)}</strong><span>${localTexto(x)}</span></span>
+        ${prazoChip(x)}
+      </span>
+      <span class="tags">${tags.join('')}</span>
+    </button>`;
+  }
+
+  function renderTop(all) {
+    const c = cidadeAtual();
+    $('place-city').textContent = c.nome + ', ' + c.uf + (prefs.raio > 0 ? ' · até ' + prefs.raio.toLocaleString('pt-BR') + ' km' : '');
+    $('n-novos').textContent = all.filter((x) => x.novo).length || '';
+    $('n-abertos').textContent = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve').length || '';
+    $('n-andamento').textContent = all.filter((x) => x.sit === 'andamento').length || '';
+    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === prefs.tab)));
+    const n = (prefs.esp.length ? 1 : 0) + (prefs.acesso !== 'todos' ? 1 : 0) + (prefs.tipos.length ? 1 : 0);
+    $('filter-count').hidden = n === 0; $('filter-count').textContent = n;
+    const pills = [];
+    prefs.esp.forEach((e) => pills.push(`<button type="button" class="pill" data-rm="esp" data-v="${esc(e)}" aria-label="Remover ${esc(e)}">${esc(e)} ✕</button>`));
+    if (prefs.acesso !== 'todos') pills.push(`<button type="button" class="pill" data-rm="acesso">${esc(ACESSO[prefs.acesso])} ✕</button>`);
+    prefs.tipos.forEach((t) => pills.push(`<button type="button" class="pill" data-rm="tipo" data-v="${esc(t)}">${esc(TIPOS[t] || t)} ✕</button>`));
+    $('active-filters').innerHTML = pills.join('');
+    if (meta && meta.demo) {
+    } else if (meta && meta.ultimaAtualizacao) {
+      const d = new Date(meta.ultimaAtualizacao);
+      $('sync').textContent = isNaN(d) ? 'Varredura diária ativa' : 'Atualizado em ' + d.toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '');
+    } else if (loaded) { $('sync').textContent = 'Varredura diária ativa'; }
+  }
+
+  function render() {
+    const all = itens();
+    renderTop(all);
+    const view = $('view');
+    if (!loaded) { view.innerHTML = '<div class="empty"><p>Carregando os processos seletivos salvos.</p></div>'; return; }
+    if (processos.length === 0) { view.innerHTML = '<div class="empty"><p>Nenhum processo seletivo salvo ainda. A varredura diária vai preencher esta lista.</p></div>'; return; }
+    if (prefs.tab === 'calendario') { renderCal(all); return; }
+    let list, intro, vazio;
+    if (prefs.tab === 'novos') { list = all.filter((x) => x.novo); intro = 'Publicados nos últimos 7 dias e ainda não abertos por você'; vazio = 'Nenhum edital novo para os seus filtros. Quando a varredura encontrar um, ele aparece aqui.'; }
+    else if (prefs.tab === 'andamento') { list = all.filter((x) => x.sit === 'andamento'); intro = 'Inscrições encerradas, com prova ou resultado por vir'; vazio = 'Nenhum processo em andamento para os seus filtros.'; }
+    else { list = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve'); intro = 'Inscrições abertas ou abrindo, do mais perto para o mais longe'; vazio = 'Nenhuma inscrição aberta para os seus filtros. Tente aumentar a distância ou limpar os filtros.'; }
+    if (!list.length) { view.innerHTML = `<p class="summary">${esc(intro)}</p><div class="empty"><p>${esc(vazio)}</p></div>`; return; }
+    let html = `<p class="summary">${list.length} · ${esc(intro)}</p>`;
+    if (prefs.tab === 'abertos') {
+      const ab = list.filter((x) => x.sit === 'aberto'), eb = list.filter((x) => x.sit === 'embreve');
+      html += `<div class="list">${ab.map(cardHtml).join('')}</div>`;
+      if (eb.length) html += `<p class="section-label">Abrem em breve</p><div class="list">${eb.map(cardHtml).join('')}</div>`;
+    } else {
+      html += `<div class="list">${list.map(cardHtml).join('')}</div>`;
+    }
+    view.innerHTML = html;
+  }
+
+  function renderCal(all) {
+    if (!calMonth) calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    if (!calSel) calSel = ymd(today);
+    const ev = {};
+    const add = (iso, kind, x) => { if (!parse(iso)) return; const k = iso.slice(0, 10); (ev[k] = ev[k] || []).push({ kind, x }); };
+    all.filter((x) => x.sit !== 'encerrado').forEach((x) => { add(x.p.inscricaoFim, 'ins', x); add(x.p.provaData, 'prova', x); });
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    const first = new Date(y, m, 1).getDay(), total = new Date(y, m + 1, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < first; i++) cells += '<span></span>';
+    for (let d = 1; d <= total; d++) {
+      const k = ymd(new Date(y, m, d)), e = ev[k] || [];
+      const dots = (e.some((z) => z.kind === 'ins') ? '<span class="dot ins"></span>' : '') + (e.some((z) => z.kind === 'prova') ? '<span class="dot prova"></span>' : '');
+      const cls = 'day' + (k === ymd(today) ? ' today' : '') + (k === calSel ? ' sel' : '');
+      cells += `<button type="button" class="${cls}" data-day="${k}" aria-label="${d}${e.length ? ', ' + e.length + ' evento' + (e.length > 1 ? 's' : '') : ''}"><span>${d}</span><span class="dots">${dots}</span></button>`;
+    }
+    const mes = calMonth.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const selEv = ev[calSel] || [];
+    const selDate = parse(calSel);
+    const lista = selEv.length ? `<div class="list">${selEv.map((z) => `<button type="button" class="card" data-id="${esc(z.x.p._id)}"><span class="card-head"><span class="card-title"><strong>${esc(z.x.p.titulo)}</strong><span>${z.kind === 'ins' ? 'Último dia de inscrição' : 'Prova'} · ${localTexto(z.x)}</span></span><span class="deadline ${z.kind === 'ins' ? 'urgent' : 'soon'}">${z.kind === 'ins' ? 'Inscrição' : 'Prova'}</span></span></button>`).join('')}</div>`
+      : '<div class="empty"><p>Nenhum prazo nesse dia para os seus filtros.</p></div>';
+    $('view').innerHTML = `<div class="cal">
+      <div class="cal-head">
+        <button type="button" class="icon-btn" data-cal="-1" aria-label="Mês anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+        <strong>${esc(mes)}</strong>
+        <button type="button" class="icon-btn" data-cal="1" aria-label="Próximo mês"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+      </div>
+      <div class="cal-week"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+      <div class="cal-grid">${cells}</div>
+      <div class="legend"><span><span class="dot ins"></span>Fim de inscrição</span><span><span class="dot prova"></span>Prova</span></div>
+    </div>
+    <p class="section-label">${esc(selDate ? selDate.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) : '')}</p>${lista}`;
+  }
+
+  // ---------- Gaveta: detalhe ----------
+  let lastFocus = null;
+  function openSheet(html) {
+    lastFocus = document.activeElement;
+    $('sheet').innerHTML = '<div class="grab"></div>' + html;
+    $('scrim').hidden = false; $('sheet').hidden = false; $('sheet').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    const f = $('sheet').querySelector('[data-close]'); if (f) f.focus();
+  }
+  function closeSheet() {
+    if ($('sheet').hidden) return;
+    $('scrim').hidden = true; $('sheet').hidden = true; document.body.style.overflow = '';
+    if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+  }
+  const closeBtn = '<button type="button" class="icon-btn" data-close aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>';
+
+  function openDetalhe(id) {
+    const p = processos.find((x) => x._id === id); if (!p) return;
+    if (!prefs.vistos[id]) { prefs.vistos[id] = 1; save(); }
+    const x = { p, d: distancia(p), sit: situacao(p) };
+    let banner = '';
+    if (x.sit === 'aberto') { const n = days(p.inscricaoFim); banner = n === null ? '<div class="banner info">Inscrições abertas</div>' : `<div class="banner${n <= 3 ? '' : ' info'}">Inscrições fecham ${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em ' + n + ' dias'} (${esc(fmt(p.inscricaoFim))})</div>`; }
+    else if (x.sit === 'embreve') banner = `<div class="banner info">Inscrições abrem em ${esc(fmt(p.inscricaoInicio))}</div>`;
+    else if (x.sit === 'andamento') { const n = days(p.provaData); banner = `<div class="banner info">${n !== null && n >= 0 ? 'Inscrições encerradas · prova em ' + esc(fmt(p.provaData)) : 'Inscrições encerradas · aguardando resultado'}</div>`; }
+    else banner = '<div class="banner info">Processo encerrado</div>';
+    const fact = (label, val) => `<div class="fact"><span>${label}</span><strong>${esc(val || 'Ver edital')}</strong></div>`;
+    const facts = fact('Inscrição até', fmt(p.inscricaoFim)) + fact('Prova', p.provaData ? fmt(p.provaData) : (p.provaTexto || '')) + fact('Taxa', p.taxa) + fact('Vagas', p.vagas);
+    const cron = arr(p.cronograma).filter((c) => c && c.label).map((c) => `<div class="row"><span>${esc(c.label)}</span><span>${esc(c.data)}</span></div>`).join('');
+    const c = cidadeAtual();
+    const locais = arr(p.locais).map((l) => { const lat = Number(l.lat), lon = Number(l.lon); const km = Number.isFinite(lat) && Number.isFinite(lon) ? Math.round(haversine(c, { lat, lon })) : null; return { l, km }; })
+      .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
+      .map((z) => `<div class="row"><span>${esc(z.l.cidade)} · ${esc(z.l.uf)}${z.l.instituicao ? ' (' + esc(z.l.instituicao) + ')' : ''}</span><span>${z.km === null ? '' : z.km.toLocaleString('pt-BR') + ' km'}</span></div>`).join('');
+    const esp = arr(p.especialidades);
+    const link = safeUrl(p.link);
+    const ac = arr(p.acesso).map((a) => ACESSO[a]).filter(Boolean).join(' e ');
+    openSheet(`
+      <div class="sheet-head"><div><h2 id="sheet-title">${esc(p.titulo)}</h2><p>${esc(p.instituicao || '')}${TIPOS[p.tipoInstituicao] ? ' · ' + esc(TIPOS[p.tipoInstituicao]) : ''}</p></div>${closeBtn}</div>
+      ${banner}
+      <div class="facts">${facts}</div>
+      ${ac ? `<div class="block"><h3>Tipo de acesso</h3><p>${esc(ac)}</p></div>` : ''}
+      <div class="block"><h3>Especialidades</h3><p>${esp.length ? esc(esp.join(', ')) : 'Ainda não listadas aqui. Confira no edital.'}</p></div>
+      ${locais ? `<div class="block"><h3>Onde (distância de ${esc(c.nome)})</h3>${locais}</div>` : ''}
+      ${cron ? `<div class="block"><h3>Cronograma</h3>${cron}</div>` : ''}
+      ${p.observacao ? `<div class="block"><h3>Observação</h3><p>${esc(p.observacao)}</p></div>` : ''}
+      <div class="cta off" aria-disabled="true">🔒 Link do edital disponível na versão completa</div>
+      <p class="note">Dados congelados em 26/11/2026 para demonstração. ${p.verificadoEm ? 'Conferido em ' + esc(fmt(p.verificadoEm, true)) + '. ' : ''}Datas e valores podem mudar: o edital oficial sempre prevalece.</p>
+    `);
+    render();
+  }
+
+  // ---------- Gaveta: cidade e filtros ----------
+  function openPlace() {
+    const byUf = {};
+    CIDADES.forEach((c) => (byUf[c.uf] = byUf[c.uf] || []).push(c));
+    const opts = Object.keys(byUf).sort().map((uf) => `<optgroup label="${uf}">${byUf[uf].map((c) => `<option value="${esc(c.id)}"${c.id === prefs.cidade ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</optgroup>`).join('');
+    const ri = Math.max(0, RAIOS.indexOf(prefs.raio));
+    openSheet(`
+      <div class="sheet-head"><div><h2 id="sheet-title">De onde medir a distância</h2><p>Pode ser onde você mora, onde estuda ou onde está sua família.</p></div>${closeBtn}</div>
+      <div class="field"><label for="f-cidade">Cidade</label><select class="select" id="f-cidade">${opts}</select></div>
+      <div class="field"><label for="f-raio">Distância máxima: <span class="radius-out" id="f-raio-out"></span></label><input type="range" id="f-raio" min="0" max="${RAIOS.length - 1}" step="1" value="${ri}"></div>
+      <div class="sheet-actions"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn primary" id="f-place-ok">Aplicar</button></div>
+    `);
+    const out = () => { const r = RAIOS[Number($('f-raio').value)]; $('f-raio-out').textContent = r === 0 ? 'sem limite' : 'até ' + r.toLocaleString('pt-BR') + ' km'; };
+    $('f-raio').addEventListener('input', out); out();
+    $('f-place-ok').addEventListener('click', () => { prefs.cidade = $('f-cidade').value; prefs.raio = RAIOS[Number($('f-raio').value)]; save(); closeSheet(); render(); });
+  }
+
+  function openFilters() {
+    const fromData = new Set(); processos.forEach((p) => arr(p.especialidades).forEach((e) => fromData.add(e)));
+    const espAll = [...new Set(ESPECIALIDADES_BASE.concat([...fromData]))].sort((a, b) => a.localeCompare(b, 'pt'));
+    let draft = { esp: prefs.esp.slice(), acesso: prefs.acesso, tipos: prefs.tipos.slice() };
+    const draw = () => {
+      openSheet(`
+        <div class="sheet-head"><div><h2 id="sheet-title">Filtros</h2><p>Processos sem especialidade ou acesso informados continuam aparecendo.</p></div>${closeBtn}</div>
+        <div class="field"><span class="label">Especialidade</span><div class="chips">${espAll.map((e) => `<button type="button" class="chip" data-f="esp" data-v="${esc(e)}" aria-pressed="${draft.esp.includes(e)}">${esc(e)}</button>`).join('')}</div></div>
+        <div class="field"><span class="label">Tipo de acesso</span><div class="chips">${[['todos', 'Todos'], ['direto', 'Acesso direto'], ['pre-requisito', 'Pré-requisito']].map(([v, l]) => `<button type="button" class="chip" data-f="acesso" data-v="${v}" aria-pressed="${draft.acesso === v}">${l}</button>`).join('')}</div></div>
+        <div class="field"><span class="label">Tipo de instituição</span><div class="chips">${Object.entries(TIPOS).map(([v, l]) => `<button type="button" class="chip" data-f="tipo" data-v="${v}" aria-pressed="${draft.tipos.includes(v)}">${esc(l)}</button>`).join('')}</div></div>
+        <div class="sheet-actions"><button type="button" class="btn" id="f-clear">Limpar</button><button type="button" class="btn primary" id="f-ok">Ver resultados</button></div>
+      `);
+      $('sheet').querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => {
+        const f = b.dataset.f, v = b.dataset.v;
+        if (f === 'acesso') draft.acesso = v;
+        else { const key = f === 'esp' ? 'esp' : 'tipos'; draft[key] = draft[key].includes(v) ? draft[key].filter((z) => z !== v) : draft[key].concat(v); }
+        const y = $('sheet').scrollTop; draw(); $('sheet').scrollTop = y;
+      }));
+      $('f-clear').addEventListener('click', () => { draft = { esp: [], acesso: 'todos', tipos: [] }; draw(); });
+      $('f-ok').addEventListener('click', () => { prefs.esp = draft.esp; prefs.acesso = draft.acesso; prefs.tipos = draft.tipos; save(); closeSheet(); render(); });
+    };
+    draw();
+  }
+
+  // ---------- Eventos ----------
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { prefs.tab = t.dataset.tab; save(); render(); window.scrollTo(0, 0); }));
+  $('open-place').addEventListener('click', openPlace);
+  $('open-filters').addEventListener('click', openFilters);
+  $('active-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    if (b.dataset.rm === 'esp') prefs.esp = prefs.esp.filter((z) => z !== b.dataset.v);
+    if (b.dataset.rm === 'tipo') prefs.tipos = prefs.tipos.filter((z) => z !== b.dataset.v);
+    if (b.dataset.rm === 'acesso') prefs.acesso = 'todos';
+    save(); render();
+  });
+  $('view').addEventListener('click', (e) => {
+    const c = e.target.closest('.card'); if (c) { openDetalhe(c.dataset.id); return; }
+    const d = e.target.closest('[data-day]'); if (d) { calSel = d.dataset.day; render(); return; }
+    const m = e.target.closest('[data-cal]'); if (m) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(m.dataset.cal), 1); render(); }
+  });
+  $('scrim').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+  render();
+
+  // ---------- Dados congelados e expiração ----------
+  const EXPIRA = new Date('2026-11-27T08:00:00-04:00');
+  function lock() {
+    closeSheet();
+    document.querySelector('.app').innerHTML = '<div class="demo-bar" role="alert"><strong>DEMONSTRAÇÃO ENCERRADA</strong><span>Este link expirou</span></div><div class="locked"><div class="locked-box"><h2>Esta demonstração expirou</h2><p>O Radar da Residência reúne os processos seletivos de residência médica do Brasil, do mais perto para o mais longe, com atualização diária.</p><p>Quer acesso quando o app for lançado? Fale com quem enviou este link.</p></div></div>';
+  }
+  function tick() {
+    const ms = EXPIRA - Date.now();
+    if (ms <= 0) { lock(); return false; }
+    const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s2 = Math.floor(ms % 60000 / 1000);
+    const el = $('demo-left'); if (el) el.textContent = 'Expira em ' + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'min ' + String(s2).padStart(2, '0') + 's · ' + EXPIRA.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return true;
+  }
+  if (tick()) {
+    const iv = setInterval(() => { if (!tick()) clearInterval(iv); }, 1000);
+    processos = DADOS.map((d) => Object.assign({}, d));
+    meta = { demo: true };
+    loaded = true; render();
+    $('sync').textContent = 'Dados de demonstração de 26 nov 2026';
+  }
+})();
+</script>
+
+</body>
+</html>
