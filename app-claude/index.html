@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Radar da Residência</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico, direto, rápido de ler no plantão.
+   IDEA: sinalização de hospital + tela de radar: cada edital é um ponto no mapa a partir da sua cidade.
+   PICTURE: radar real no topo, pontos posicionados por direção e distância dos processos abertos.
+   COLOUR and TYPE: verde-azulado de centro cirúrgico dominante, branco, vermelho de urgência; Barlow Condensed de placa + Barlow.
+   LAYOUT: faixa de radar em largura total, abas fixas, lista de cartões com contagem regressiva grande à esquerda. */
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFFFF,#0A1213);--surface:light-dark(#FFFFFF,#111E20);--ink:light-dark(#0E1B1D,#E6F0F0);--muted:light-dark(#566769,#93A7A9);
+--line:light-dark(#D7E2E2,#22363A);--chip:light-dark(#EEF4F4,#172729);--chip-ink:light-dark(#29393B,#C8D8D9);
+--accent:light-dark(#0B5563,#5CC4D1);--accent-ink:light-dark(#FFFFFF,#062126);--accent-soft:light-dark(#E0EFF1,#12343A);--accent-soft-ink:light-dark(#08424D,#BCE7EC);
+--hot:light-dark(#D93A40,#FF6B6F);--hot-soft:light-dark(#FDE7E7,#3A1517);--hot-ink:light-dark(#9E1D23,#FFB3B5);
+--band:light-dark(#0B5563,#083A43);--band-2:light-dark(#08434E,#062D34);--band-ink:#FFFFFF;--band-muted:#A8D6DB;
+--scrim:rgba(4,20,23,.6);--fd:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;--fb:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:radial-gradient(120% 90% at 50% 70%,var(--band) 0%,var(--band-2) 100%);color:var(--band-ink);padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 18px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:560px;margin:0 auto}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand h1{margin:0;font-family:var(--fd);font-size:32px;font-weight:700;line-height:1.05;letter-spacing:.01em}
+.sync{font-size:13px;color:var(--band-muted)}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:inherit;display:grid;place-items:center;cursor:pointer;position:relative}
+.icon-btn .count{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--hot);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.scope{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:10px}
+.radar{width:100%;max-width:300px;aspect-ratio:1;justify-self:center;position:relative}
+.radar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.radar .sweep{transform-origin:150px 150px;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.radar .blip{cursor:pointer}
+.stats{display:grid;gap:12px;align-content:center}
+.stat strong{display:block;font-family:var(--fd);font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--band-muted)}
+.stat.hot strong{color:#FF9EA1}
+.place{display:flex;align-items:center;gap:10px;width:100%;margin-top:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);border-radius:12px;padding:10px 12px;color:inherit;cursor:pointer;text-align:left}
+.place-text{display:flex;flex-direction:column;flex:1}
+.place-label{font-size:13px;color:var(--band-muted)}
+.place-city{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){.scope{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}.stat strong{font-size:32px}.radar{max-width:260px}}
+</style>
+<header class="band">
+  <div class="wrap">
+    <div class="top-row">
+      <div class="brand"><h1>Radar da Residência</h1><span class="sync" id="sync">Carregando processos seletivos…</span></div>
+      <button type="button" class="icon-btn" id="open-filters" aria-label="Filtros">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        <span class="count" id="filter-count" hidden>0</span>
+      </button>
+    </div>
+    <div class="scope">
+      <div class="radar" id="radar" aria-hidden="true"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <button type="button" class="place" id="open-place">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span class="place-text"><span class="place-label">Centro do radar</span><span class="place-city" id="place-city">Escolha sua cidade</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+  </div>
+</header>
+
+<style>
+.tabbar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;padding:4px 14px;font-family:var(--fd);font-size:17px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tab .n{font-size:14px;font-variant-numeric:tabular-nums;opacity:.85}
+.active-filters{display:flex;gap:6px;flex-wrap:wrap}
+.active-filters:not(:empty){margin-top:8px}
+.pill{font-size:13px;font-weight:500;padding:5px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-soft-ink);border:none;cursor:pointer}
+</style>
+<nav class="tabbar">
+  <div class="wrap">
+    <div class="tabs" role="tablist" aria-label="Situação">
+      <button type="button" class="tab" role="tab" data-tab="novos" aria-selected="false">Novos <span class="n" id="n-novos"></span></button>
+      <button type="button" class="tab" role="tab" data-tab="abertos" aria-selected="true">Abertos <span class="n" id="n-abertos"></span></button>
+      <button type="button" class="tab" role="tab" data-tab="andamento" aria-selected="false">Andamento <span class="n" id="n-andamento"></span></button>
+      <button type="button" class="tab" role="tab" data-tab="calendario" aria-selected="false">Agenda</button>
+    </div>
+    <div class="active-filters" id="active-filters"></div>
+  </div>
+</nav>
+
+<style>
+main{padding:4px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.summary{font-size:14px;color:var(--muted);margin:14px 2px 10px}
+.list{display:flex;flex-direction:column;gap:10px}
+.section-label{font-family:var(--fd);font-size:20px;font-weight:700;margin:22px 2px 8px}
+.card{display:grid;grid-template-columns:76px minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;text-align:left;width:100%;padding:0;transition:border-color .15s}
+.card:hover{border-color:var(--accent)}
+.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;background:var(--chip);color:var(--chip-ink);text-align:center;gap:2px}
+.cd b{font-family:var(--fd);font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.cd small{font-size:12px;font-weight:600;line-height:1.2}
+.cd.urgent{background:var(--hot);color:#fff}
+.cd.soon{background:var(--accent);color:var(--accent-ink)}
+.cd.calm{background:var(--accent-soft);color:var(--accent-soft-ink)}
+.cd.word b{font-size:20px}
+.cb{padding:12px 14px;display:grid;gap:8px}
+.cb strong{font-size:16px;font-weight:600;line-height:1.3}
+.cb .where{font-size:14px;color:var(--muted)}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:13px;font-weight:500;padding:3px 8px;border-radius:6px;background:var(--chip);color:var(--chip-ink)}
+.tag.new{background:var(--hot);color:#fff;font-weight:700}
+.tag.dist{background:var(--accent-soft);color:var(--accent-soft-ink);font-variant-numeric:tabular-nums;font-weight:600}
+.empty{text-align:center;padding:36px 20px;color:var(--muted);font-size:15px;border:1px dashed var(--line);border-radius:14px}
+.empty p{margin:0 auto;max-width:34ch}
+.cal{border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px;margin-top:14px;background:var(--surface)}
+.cal-head{display:flex;align-items:center;justify-content:space-between}
+.cal-head strong{font-family:var(--fd);font-size:22px;text-transform:capitalize}
+.cal-head .icon-btn{border-color:var(--line);background:var(--surface)}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.cal-week span{font-size:13px;font-weight:600;color:var(--muted);padding:4px 0}
+.cal-grid{row-gap:4px}
+.day{height:46px;border:none;border-radius:10px;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:15px;font-variant-numeric:tabular-nums}
+.day.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.day.sel{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.dots{display:flex;gap:3px;height:6px}
+.dot{width:6px;height:6px;border-radius:3px;display:inline-block}
+.dot.ins{background:var(--hot)}.dot.prova{background:var(--accent)}
+.day.sel .dot.prova{background:var(--accent-ink)}
+.legend{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+</style>
+<main class="wrap" id="view"></main>
+
+<style>
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:80}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:560px;max-height:90vh;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;z-index:81;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:up .25s ease-out}
+@keyframes up{from{transform:translateX(-50%) translateY(40px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sheet-head h2{margin:0;font-family:var(--fd);font-size:28px;font-weight:700;line-height:1.08;text-wrap:balance}
+.sheet-head p{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.sheet .icon-btn{border-color:var(--line);background:var(--surface)}
+.banner{background:var(--hot);color:#fff;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:600;margin-bottom:12px}
+.banner.info{background:var(--accent-soft);color:var(--accent-soft-ink)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.fact{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
+.fact span{font-size:13px;color:var(--muted)}
+.fact strong{font-family:var(--fd);font-size:22px;font-weight:700;overflow-wrap:anywhere;line-height:1.1}
+.block{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;gap:6px;background:var(--surface)}
+.block h3{margin:0;font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)}
+.block p{margin:0;font-size:15px;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:5px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row span:last-child{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cta{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-size:16px;font-weight:700;text-decoration:none;margin-top:6px}
+.note{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
+.field{display:grid;gap:8px;margin-bottom:16px}
+.field>label,.field>.label{font-family:var(--fd);font-size:18px;font-weight:700}
+.select{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:16px;width:100%}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--chip-ink);font-size:14px;font-weight:500;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.radius-out{font-family:var(--fb);font-size:15px;font-weight:600;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.sheet-actions{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px}
+.btn{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:16px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></div>
+
+<script>
+{
+  // ---------- Cidades de referência (para a distância) ----------
+  const CIDADES = [
+    ['Rio Branco','AC',-9.97,-67.81],['Maceió','AL',-9.67,-35.74],['Macapá','AP',0.03,-51.07],['Manaus','AM',-3.12,-60.02],
+    ['Salvador','BA',-12.97,-38.50],['Feira de Santana','BA',-12.27,-38.97],['Fortaleza','CE',-3.73,-38.53],['Brasília','DF',-15.79,-47.88],
+    ['Vitória','ES',-20.32,-40.34],['Goiânia','GO',-16.69,-49.25],['Anápolis','GO',-16.33,-48.95],['São Luís','MA',-2.53,-44.30],['Imperatriz','MA',-5.52,-47.48],
+    ['Cuiabá','MT',-15.60,-56.10],['Várzea Grande','MT',-15.65,-56.13],['Cáceres','MT',-16.07,-57.68],['Sinop','MT',-11.86,-55.50],['Rondonópolis','MT',-16.47,-54.64],
+    ['Tangará da Serra','MT',-14.62,-57.49],['Barra do Garças','MT',-15.89,-52.26],['Alta Floresta','MT',-9.87,-56.09],['Diamantino','MT',-14.41,-56.44],['Pontes e Lacerda','MT',-15.23,-59.35],
+    ['Campo Grande','MS',-20.47,-54.62],['Dourados','MS',-22.22,-54.81],['Belo Horizonte','MG',-19.92,-43.94],['Uberlândia','MG',-18.92,-48.28],['Juiz de Fora','MG',-21.76,-43.35],['Montes Claros','MG',-16.73,-43.86],
+    ['Belém','PA',-1.46,-48.50],['Santarém','PA',-2.44,-54.71],['João Pessoa','PB',-7.12,-34.86],['Campina Grande','PB',-7.23,-35.88],['Curitiba','PR',-25.43,-49.27],['Londrina','PR',-23.31,-51.16],['Maringá','PR',-23.42,-51.94],['Cascavel','PR',-24.96,-53.46],
+    ['Recife','PE',-8.05,-34.88],['Teresina','PI',-5.09,-42.80],['Rio de Janeiro','RJ',-22.91,-43.17],['Niterói','RJ',-22.88,-43.10],['Natal','RN',-5.79,-35.21],['Porto Alegre','RS',-30.03,-51.23],['Pelotas','RS',-31.77,-52.34],
+    ['Porto Velho','RO',-8.76,-63.90],['Ji-Paraná','RO',-10.88,-61.95],['Boa Vista','RR',2.82,-60.67],['Florianópolis','SC',-27.60,-48.55],['Joinville','SC',-26.30,-48.85],['Blumenau','SC',-26.92,-49.07],
+    ['São Paulo','SP',-23.55,-46.63],['Campinas','SP',-22.91,-47.06],['Ribeirão Preto','SP',-21.18,-47.81],['Botucatu','SP',-22.89,-48.44],['São José do Rio Preto','SP',-20.82,-49.38],['Marília','SP',-22.21,-49.95],['Sorocaba','SP',-23.50,-47.46],['Santos','SP',-23.96,-46.33],
+    ['Aracaju','SE',-10.91,-37.07],['Palmas','TO',-10.18,-48.33],['Araguaína','TO',-7.19,-48.21]
+  ].map(([nome, uf, lat, lon]) => ({ nome, uf, lat, lon, id: nome + '|' + uf }));
+
+  const TIPOS = {
+    'universidade-federal': 'Universidade federal', 'universidade-estadual': 'Universidade estadual', 'universidade-municipal': 'Universidade municipal',
+    'universidade-particular': 'Universidade particular', 'hospital-publico': 'Hospital público', 'hospital-privado': 'Hospital privado',
+    'hospital-filantropico': 'Hospital filantrópico', 'secretaria-saude': 'Secretaria de saúde', 'selecao-unificada': 'Seleção unificada'
+  };
+  const ACESSO = { 'direto': 'Acesso direto', 'pre-requisito': 'Pré-requisito' };
+  const ESPECIALIDADES_BASE = ['Clínica Médica','Cirurgia Geral','Pediatria','Ginecologia e Obstetrícia','Medicina de Família e Comunidade','Psiquiatria','Anestesiologia','Ortopedia e Traumatologia','Medicina Intensiva','Medicina de Emergência','Radiologia','Oftalmologia','Dermatologia','Neurologia','Cardiologia','Infectologia'];
+  const RAIOS = [300, 600, 1000, 1500, 2500, 0];
+  const STORE = 'radar-residencia-v1';
+
+  let processos = [], meta = null, loaded = false;
+  let prefs = { cidade: 'Cáceres|MT', raio: 0, esp: [], acesso: 'todos', tipos: [], tab: 'abertos', vistos: {} };
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') prefs = Object.assign(prefs, s); } catch (e) {}
+  if (!prefs.vistos || typeof prefs.vistos !== 'object') prefs.vistos = {};
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) {} }
+  let calMonth = null, calSel = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const safeUrl = (u) => typeof u === 'string' && /^https:\/\//i.test(u) ? u : null;
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const today = startOfDay(new Date());
+  function parse(iso) { if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null; const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); }
+  function days(iso) { const d = parse(iso); return d ? Math.round((d - today) / 86400000) : null; }
+  function fmt(iso, withYear) { const d = parse(iso); if (!d) return ''; return d.toLocaleDateString('pt-BR', withYear ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short' }).replace(/\./g, ''); }
+  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  function cidadeAtual() { return CIDADES.find((c) => c.id === prefs.cidade) || CIDADES.find((c) => c.id === 'Cáceres|MT'); }
+  function haversine(a, b) { const R = 6371, r = Math.PI / 180; const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r; const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+  function rumo(a, b) { const r = Math.PI / 180; const y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r); const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return Math.atan2(y, x); }
+  function distancia(p) {
+    if (p.nacional) return { km: 0, label: 'Nacional', local: null };
+    const c = cidadeAtual();
+    let best = null;
+    arr(p.locais).forEach((l) => { const lat = Number(l && l.lat), lon = Number(l && l.lon); if (!Number.isFinite(lat) || !Number.isFinite(lon)) return; const km = haversine(c, { lat, lon }); if (!best || km < best.km) best = { km, local: l }; });
+    if (!best) return { km: Infinity, label: 'Local a confirmar', local: null };
+    const km = Math.round(best.km);
+    return { km, label: km < 15 ? 'Na sua cidade' : (km.toLocaleString('pt-BR') + ' km'), local: best.local };
+  }
+  function situacao(p) {
+    const ini = days(p.inscricaoInicio), fim = days(p.inscricaoFim), prova = days(p.provaData), res = days(p.resultadoData);
+    if (p.situacao === 'encerrado') return 'encerrado';
+    if (fim !== null && fim >= 0) return ini !== null && ini > 0 ? 'embreve' : 'aberto';
+    if (fim === null && p.situacao === 'aberto') return 'aberto';
+    if ((prova !== null && prova >= 0) || (res !== null && res >= 0)) return 'andamento';
+    return 'encerrado';
+  }
+  function isNovo(p) {
+    if (p.cargaInicial || prefs.vistos[p._id]) return false;
+    const a = days(p.adicionadoEm);
+    return a !== null && a >= -7 && situacao(p) !== 'encerrado';
+  }
+  function passaFiltros(p, d) {
+    if (prefs.raio > 0 && d.km !== Infinity && !p.nacional && d.km > prefs.raio) return false;
+    if (prefs.acesso !== 'todos') { const ac = arr(p.acesso); if (ac.length && !ac.includes(prefs.acesso)) return false; }
+    if (prefs.tipos.length && !prefs.tipos.includes(p.tipoInstituicao)) return false;
+    if (prefs.esp.length) { const es = arr(p.especialidades).map(norm); if (es.length && !prefs.esp.some((e) => es.includes(norm(e)))) return false; }
+    return true;
+  }
+  function itens() {
+    return processos.map((p) => { const d = distancia(p); return { p, d, sit: situacao(p), novo: isNovo(p), ok: passaFiltros(p, d) }; })
+      .filter((x) => x.ok)
+      .sort((a, b) => (a.d.km - b.d.km) || ((days(a.p.inscricaoFim) ?? 9999) - (days(b.p.inscricaoFim) ?? 9999)));
+  }
+
+  // ---------- Radar ----------
+  function urg(x) { if (x.sit !== 'aberto') return 'calm'; const n = days(x.p.inscricaoFim); return n === null ? 'calm' : n <= 3 ? 'urgent' : n <= 14 ? 'soon' : 'calm'; }
+  function renderRadar(all) {
+    const ativos = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve');
+    const c = cidadeAtual();
+    const pts = [];
+    ativos.forEach((x) => { if (x.p.nacional || x.d.km === Infinity || !x.d.local) return; pts.push({ x, km: x.d.km, a: rumo(c, { lat: Number(x.d.local.lat), lon: Number(x.d.local.lon) }) }); });
+    const far = pts.reduce((m, z) => Math.max(m, z.km), 0);
+    const steps = [300, 600, 1000, 1500, 2000, 2500, 3000, 4000];
+    const max = prefs.raio > 0 ? prefs.raio : (steps.find((s) => s >= far) || 4000);
+    const R = 132, C = 150;
+    const col = { urgent: '#FF7A7E', soon: '#FFFFFF', calm: '#8FD3DB' };
+    let rings = '';
+    [0.25, 0.5, 0.75, 1].forEach((f, i) => { rings += `<circle cx="${C}" cy="${C}" r="${R * Math.sqrt(f)}" fill="none" stroke="rgba(255,255,255,${i === 3 ? .35 : .16})" stroke-width="1"/>`; });
+    const lbl = (f) => Math.round(max * f).toLocaleString('pt-BR') + ' km';
+    const blips = pts.map((z) => { const r = R * Math.sqrt(Math.min(z.km, max) / max); const px = C + r * Math.sin(z.a), py = C - r * Math.cos(z.a); const k = urg(z.x); return `<g class="blip" data-id="${esc(z.x.p._id)}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${k === 'urgent' ? 9 : 7}" fill="${col[k]}" opacity=".22"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${k === 'urgent' ? 4.5 : 3.5}" fill="${col[k]}"/></g>`; }).join('');
+    $('radar').innerHTML = `<svg viewBox="0 0 300 300" role="img"><defs><linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8FD3DB" stop-opacity="0"/><stop offset="1" stop-color="#8FD3DB" stop-opacity=".4"/></linearGradient></defs>
+      <circle cx="${C}" cy="${C}" r="${R}" fill="rgba(255,255,255,.04)"/>${rings}
+      <path d="M${C} ${C - R}V${C + R}M${C - R} ${C}H${C + R}" stroke="rgba(255,255,255,.12)"/>
+      <path class="sweep" d="M${C} ${C}L${C} ${C - R}A${R} ${R} 0 0 1 ${C + R * Math.sin(.7)} ${C - R * Math.cos(.7)}Z" fill="url(#sw)"/>
+      <text x="${C - R * Math.sqrt(.5) + 4}" y="${C - 5}" font-size="10" fill="rgba(255,255,255,.6)" font-family="Barlow">${lbl(.5)}</text>
+      <text x="${C - R + 4}" y="${C + 14}" font-size="10" fill="rgba(255,255,255,.6)" font-family="Barlow">${lbl(1)}</text>
+      <text x="${C}" y="14" text-anchor="middle" font-size="11" font-weight="600" fill="rgba(255,255,255,.7)" font-family="Barlow">N</text>
+      ${blips}
+      <circle cx="${C}" cy="${C}" r="6" fill="#fff"/><circle cx="${C}" cy="${C}" r="11" fill="none" stroke="#fff" stroke-opacity=".5"/></svg>`;
+    const fecham = ativos.filter((x) => x.sit === 'aberto' && (days(x.p.inscricaoFim) ?? 99) <= 7).length;
+    const nac = ativos.filter((x) => x.p.nacional).length;
+    const perto = pts.filter((z) => z.km <= 600).length;
+    $('stats').innerHTML = `<div class="stat"><strong>${ativos.length}</strong><span>abertos ou abrindo${nac ? ' (' + nac + ' nacional' + (nac > 1 ? 'is' : '') + ')' : ''}</span></div>
+      <div class="stat hot"><strong>${fecham}</strong><span>fecham em até 7 dias</span></div>
+      <div class="stat"><strong>${perto}</strong><span>a até 600 km</span></div>`;
+  }
+
+  // ---------- Lista ----------
+  function contagem(x) {
+    const box = (cls, n, txt) => `<span class="cd ${cls}"><b>${n}</b><small>${txt}</small></span>`;
+    const word = (cls, w, txt) => `<span class="cd ${cls} word"><b>${w}</b><small>${txt}</small></span>`;
+    if (x.sit === 'embreve') { const n = days(x.p.inscricaoInicio); return box('calm', n, n === 1 ? 'dia para abrir' : 'dias para abrir'); }
+    if (x.sit === 'aberto') {
+      const n = days(x.p.inscricaoFim);
+      if (n === null) return word('calm', 'Aberto', 'sem prazo');
+      const cls = n <= 3 ? 'urgent' : n <= 14 ? 'soon' : 'calm';
+      if (n === 0) return word(cls, 'Hoje', 'último dia');
+      return box(cls, n, n === 1 ? 'dia para fechar' : 'dias para fechar');
+    }
+    if (x.sit === 'andamento') { const n = days(x.p.provaData); return n !== null && n >= 0 ? (n === 0 ? word('urgent', 'Hoje', 'prova') : box(n <= 7 ? 'urgent' : 'soon', n, n === 1 ? 'dia para a prova' : 'dias para a prova')) : word('calm', 'Prova', 'feita'); }
+    return word('', 'Fim', 'encerrado');
+  }
+  function localTexto(x) {
+    const l = x.d.local, n = arr(x.p.locais).length;
+    if (x.p.nacional) return 'Vários estados';
+    if (!l) return esc(x.p.uf || 'Local a confirmar');
+    return esc(l.cidade) + ', ' + esc(l.uf) + (n > 1 ? ' e mais ' + (n - 1) : '');
+  }
+  function cardHtml(x) {
+    const p = x.p, tags = [];
+    if (x.novo) tags.push('<span class="tag new">Novo</span>');
+    tags.push(`<span class="tag dist">${esc(x.d.label)}</span>`);
+    if (TIPOS[p.tipoInstituicao]) tags.push(`<span class="tag">${esc(TIPOS[p.tipoInstituicao])}</span>`);
+    const ac = arr(p.acesso).map((a) => ACESSO[a]).filter(Boolean);
+    if (ac.length) tags.push(`<span class="tag">${esc(ac.join(' e '))}</span>`);
+    return `<button type="button" class="card" data-id="${esc(p._id)}">${contagem(x)}<span class="cb"><strong>${esc(p.titulo)}</strong><span class="where">${localTexto(x)}</span><span class="tags">${tags.join('')}</span></span></button>`;
+  }
+
+  function renderTop(all) {
+    const c = cidadeAtual();
+    $('place-city').textContent = c.nome + ', ' + c.uf + (prefs.raio > 0 ? ' · até ' + prefs.raio.toLocaleString('pt-BR') + ' km' : '');
+    $('n-novos').textContent = all.filter((x) => x.novo).length || '';
+    $('n-abertos').textContent = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve').length || '';
+    $('n-andamento').textContent = all.filter((x) => x.sit === 'andamento').length || '';
+    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === prefs.tab)));
+    const n = (prefs.esp.length ? 1 : 0) + (prefs.acesso !== 'todos' ? 1 : 0) + (prefs.tipos.length ? 1 : 0);
+    $('filter-count').hidden = n === 0; $('filter-count').textContent = n;
+    const pills = [];
+    prefs.esp.forEach((e) => pills.push(`<button type="button" class="pill" data-rm="esp" data-v="${esc(e)}" aria-label="Remover ${esc(e)}">${esc(e)} ✕</button>`));
+    if (prefs.acesso !== 'todos') pills.push(`<button type="button" class="pill" data-rm="acesso">${esc(ACESSO[prefs.acesso])} ✕</button>`);
+    prefs.tipos.forEach((t) => pills.push(`<button type="button" class="pill" data-rm="tipo" data-v="${esc(t)}">${esc(TIPOS[t] || t)} ✕</button>`));
+    $('active-filters').innerHTML = pills.join('');
+    if (meta && meta.ultimaAtualizacao) {
+      const d = new Date(meta.ultimaAtualizacao);
+      $('sync').textContent = isNaN(d) ? 'Varredura diária ativa' : 'Atualizado em ' + d.toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '');
+    } else if (loaded) { $('sync').textContent = 'Varredura diária ativa'; }
+    renderRadar(all);
+  }
+
+  function render() {
+    const all = itens();
+    renderTop(all);
+    const view = $('view');
+    if (!loaded) { view.innerHTML = '<p class="summary">Carregando…</p><div class="empty"><p>Buscando os processos seletivos salvos.</p></div>'; return; }
+    if (processos.length === 0) { view.innerHTML = '<div class="empty" style="margin-top:14px"><p>Nenhum processo seletivo salvo ainda. A varredura diária vai preencher esta lista.</p></div>'; return; }
+    if (prefs.tab === 'calendario') { renderCal(all); return; }
+    let list, intro, vazio;
+    if (prefs.tab === 'novos') { list = all.filter((x) => x.novo); intro = 'Publicados nos últimos 7 dias e ainda não abertos por você'; vazio = 'Nenhum edital novo para os seus filtros. Quando a varredura encontrar um, ele aparece aqui.'; }
+    else if (prefs.tab === 'andamento') { list = all.filter((x) => x.sit === 'andamento'); intro = 'Inscrições encerradas, com prova ou resultado por vir'; vazio = 'Nenhum processo em andamento para os seus filtros.'; }
+    else { list = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve'); intro = 'Inscrições abertas ou abrindo, do mais perto para o mais longe'; vazio = 'Nenhuma inscrição aberta para os seus filtros. Tente aumentar a distância ou limpar os filtros.'; }
+    if (!list.length) { view.innerHTML = `<p class="summary">${esc(intro)}</p><div class="empty"><p>${esc(vazio)}</p></div>`; return; }
+    let html = `<p class="summary">${list.length} · ${esc(intro)}</p>`;
+    if (prefs.tab === 'abertos') {
+      const ab = list.filter((x) => x.sit === 'aberto'), eb = list.filter((x) => x.sit === 'embreve');
+      html += `<div class="list">${ab.map(cardHtml).join('')}</div>`;
+      if (eb.length) html += `<p class="section-label">Abrem em breve</p><div class="list">${eb.map(cardHtml).join('')}</div>`;
+    } else html += `<div class="list">${list.map(cardHtml).join('')}</div>`;
+    view.innerHTML = html;
+  }
+
+  function renderCal(all) {
+    if (!calMonth) calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    if (!calSel) calSel = ymd(today);
+    const ev = {};
+    const add = (iso, kind, x) => { if (!parse(iso)) return; const k = iso.slice(0, 10); (ev[k] = ev[k] || []).push({ kind, x }); };
+    all.filter((x) => x.sit !== 'encerrado').forEach((x) => { add(x.p.inscricaoFim, 'ins', x); add(x.p.provaData, 'prova', x); });
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    const first = new Date(y, m, 1).getDay(), total = new Date(y, m + 1, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < first; i++) cells += '<span></span>';
+    for (let d = 1; d <= total; d++) {
+      const k = ymd(new Date(y, m, d)), e = ev[k] || [];
+      const dots = (e.some((z) => z.kind === 'ins') ? '<span class="dot ins"></span>' : '') + (e.some((z) => z.kind === 'prova') ? '<span class="dot prova"></span>' : '');
+      const cls = 'day' + (k === ymd(today) ? ' today' : '') + (k === calSel ? ' sel' : '');
+      cells += `<button type="button" class="${cls}" data-day="${k}" aria-label="${d}${e.length ? ', ' + e.length + ' evento' + (e.length > 1 ? 's' : '') : ''}"><span>${d}</span><span class="dots">${dots}</span></button>`;
+    }
+    const mes = calMonth.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const selEv = ev[calSel] || [], selDate = parse(calSel);
+    const lista = selEv.length ? `<div class="list">${selEv.map((z) => `<button type="button" class="card" data-id="${esc(z.x.p._id)}"><span class="cd ${z.kind === 'ins' ? 'urgent' : 'soon'} word"><b>${z.kind === 'ins' ? 'Fim' : 'Prova'}</b><small>${z.kind === 'ins' ? 'inscrição' : 'no dia'}</small></span><span class="cb"><strong>${esc(z.x.p.titulo)}</strong><span class="where">${localTexto(z.x)}</span></span></button>`).join('')}</div>`
+      : '<div class="empty"><p>Nenhum prazo nesse dia para os seus filtros.</p></div>';
+    const arrow = (d, l, path) => `<button type="button" class="icon-btn" data-cal="${d}" aria-label="${l}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
+    $('view').innerHTML = `<div class="cal"><div class="cal-head">${arrow(-1, 'Mês anterior', 'm15 18-6-6 6-6')}<strong>${esc(mes)}</strong>${arrow(1, 'Próximo mês', 'm9 18 6-6-6-6')}</div>
+      <div class="cal-week"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+      <div class="cal-grid">${cells}</div>
+      <div class="legend"><span><span class="dot ins"></span>Fim de inscrição</span><span><span class="dot prova"></span>Prova</span></div></div>
+      <p class="section-label">${esc(selDate ? selDate.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) : '')}</p>${lista}`;
+  }
+
+  // ---------- Gavetas ----------
+  let lastFocus = null;
+  function openSheet(html) {
+    lastFocus = document.activeElement;
+    $('sheet').innerHTML = '<div class="grab"></div>' + html;
+    $('scrim').hidden = false; $('sheet').hidden = false; $('sheet').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    const f = $('sheet').querySelector('[data-close]'); if (f) f.focus();
+  }
+  function closeSheet() {
+    if ($('sheet').hidden) return;
+    $('scrim').hidden = true; $('sheet').hidden = true; document.body.style.overflow = '';
+    if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+  }
+  const closeBtn = '<button type="button" class="icon-btn" data-close aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+
+  function openDetalhe(id) {
+    const p = processos.find((x) => x._id === id); if (!p) return;
+    if (!prefs.vistos[id]) { prefs.vistos[id] = 1; save(); }
+    const x = { p, d: distancia(p), sit: situacao(p) };
+    let banner = '';
+    if (x.sit === 'aberto') { const n = days(p.inscricaoFim); banner = n === null ? '<div class="banner info">Inscrições abertas</div>' : `<div class="banner${n <= 3 ? '' : ' info'}">Inscrições fecham ${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em ' + n + ' dias'} (${esc(fmt(p.inscricaoFim))})</div>`; }
+    else if (x.sit === 'embreve') banner = `<div class="banner info">Inscrições abrem em ${esc(fmt(p.inscricaoInicio))}</div>`;
+    else if (x.sit === 'andamento') { const n = days(p.provaData); banner = `<div class="banner info">${n !== null && n >= 0 ? 'Inscrições encerradas, prova em ' + esc(fmt(p.provaData)) : 'Inscrições encerradas, aguardando resultado'}</div>`; }
+    else banner = '<div class="banner info">Processo encerrado</div>';
+    const fact = (label, val) => `<div class="fact"><span>${label}</span><strong>${esc(val || 'Ver edital')}</strong></div>`;
+    const facts = fact('Inscrição até', fmt(p.inscricaoFim)) + fact('Prova', p.provaData ? fmt(p.provaData) : (p.provaTexto || '')) + fact('Taxa', p.taxa) + fact('Vagas', p.vagas);
+    const cron = arr(p.cronograma).filter((c) => c && c.label).map((c) => `<div class="row"><span>${esc(c.label)}</span><span>${esc(c.data)}</span></div>`).join('');
+    const c = cidadeAtual();
+    const locais = arr(p.locais).map((l) => { const lat = Number(l.lat), lon = Number(l.lon); const km = Number.isFinite(lat) && Number.isFinite(lon) ? Math.round(haversine(c, { lat, lon })) : null; return { l, km }; })
+      .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
+      .map((z) => `<div class="row"><span>${esc(z.l.cidade)}, ${esc(z.l.uf)}${z.l.instituicao ? ' (' + esc(z.l.instituicao) + ')' : ''}</span><span>${z.km === null ? '' : z.km.toLocaleString('pt-BR') + ' km'}</span></div>`).join('');
+    const esp = arr(p.especialidades), link = safeUrl(p.link);
+    const ac = arr(p.acesso).map((a) => ACESSO[a]).filter(Boolean).join(' e ');
+    openSheet(`
+      <div class="sheet-head"><div><h2 id="sheet-title">${esc(p.titulo)}</h2><p>${esc(p.instituicao || '')}${TIPOS[p.tipoInstituicao] ? ' · ' + esc(TIPOS[p.tipoInstituicao]) : ''}</p></div>${closeBtn}</div>
+      ${banner}
+      <div class="facts">${facts}</div>
+      ${ac ? `<div class="block"><h3>Tipo de acesso</h3><p>${esc(ac)}</p></div>` : ''}
+      <div class="block"><h3>Especialidades</h3><p>${esp.length ? esc(esp.join(', ')) : 'Ainda não listadas aqui. Confira no edital.'}</p></div>
+      ${locais ? `<div class="block"><h3>Onde (distância de ${esc(c.nome)})</h3>${locais}</div>` : ''}
+      ${cron ? `<div class="block"><h3>Cronograma</h3>${cron}</div>` : ''}
+      ${p.observacao ? `<div class="block"><h3>Observação</h3><p>${esc(p.observacao)}</p></div>` : ''}
+      ${link ? `<a class="cta" href="${esc(link)}" target="_blank" rel="noopener">Abrir edital ou página oficial</a>` : ''}
+      <p class="note">${p.fonte ? 'Fonte: ' + esc(p.fonte) + '. ' : ''}${p.verificadoEm ? 'Conferido em ' + esc(fmt(p.verificadoEm, true)) + '. ' : ''}Datas e valores podem mudar: o edital oficial sempre prevalece.</p>`);
+    render();
+  }
+
+  function openPlace() {
+    const byUf = {};
+    CIDADES.forEach((c) => (byUf[c.uf] = byUf[c.uf] || []).push(c));
+    const opts = Object.keys(byUf).sort().map((uf) => `<optgroup label="${uf}">${byUf[uf].map((c) => `<option value="${esc(c.id)}"${c.id === prefs.cidade ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</optgroup>`).join('');
+    const ri = Math.max(0, RAIOS.indexOf(prefs.raio));
+    openSheet(`
+      <div class="sheet-head"><div><h2 id="sheet-title">Centro do radar</h2><p>Pode ser onde você mora, onde estuda ou onde está sua família.</p></div>${closeBtn}</div>
+      <div class="field"><label for="f-cidade">Cidade</label><select class="select" id="f-cidade">${opts}</select></div>
+      <div class="field"><label for="f-raio">Distância máxima <span class="radius-out" id="f-raio-out"></span></label><input type="range" id="f-raio" min="0" max="${RAIOS.length - 1}" step="1" value="${ri}"></div>
+      <div class="sheet-actions"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn primary" id="f-place-ok">Aplicar</button></div>`);
+    const out = () => { const r = RAIOS[Number($('f-raio').value)]; $('f-raio-out').textContent = r === 0 ? '(sem limite)' : '(até ' + r.toLocaleString('pt-BR') + ' km)'; };
+    $('f-raio').addEventListener('input', out); out();
+    $('f-place-ok').addEventListener('click', () => { prefs.cidade = $('f-cidade').value; prefs.raio = RAIOS[Number($('f-raio').value)]; save(); closeSheet(); render(); });
+  }
+
+  function openFilters() {
+    const fromData = new Set(); processos.forEach((p) => arr(p.especialidades).forEach((e) => fromData.add(e)));
+    const espAll = [...new Set(ESPECIALIDADES_BASE.concat([...fromData]))].sort((a, b) => a.localeCompare(b, 'pt'));
+    let draft = { esp: prefs.esp.slice(), acesso: prefs.acesso, tipos: prefs.tipos.slice() };
+    const draw = () => {
+      openSheet(`
+        <div class="sheet-head"><div><h2 id="sheet-title">Filtros</h2><p>Processos sem especialidade ou acesso informados continuam aparecendo.</p></div>${closeBtn}</div>
+        <div class="field"><span class="label">Especialidade</span><div class="chips">${espAll.map((e) => `<button type="button" class="chip" data-f="esp" data-v="${esc(e)}" aria-pressed="${draft.esp.includes(e)}">${esc(e)}</button>`).join('')}</div></div>
+        <div class="field"><span class="label">Tipo de acesso</span><div class="chips">${[['todos', 'Todos'], ['direto', 'Acesso direto'], ['pre-requisito', 'Pré-requisito']].map(([v, l]) => `<button type="button" class="chip" data-f="acesso" data-v="${v}" aria-pressed="${draft.acesso === v}">${l}</button>`).join('')}</div></div>
+        <div class="field"><span class="label">Tipo de instituição</span><div class="chips">${Object.entries(TIPOS).map(([v, l]) => `<button type="button" class="chip" data-f="tipo" data-v="${v}" aria-pressed="${draft.tipos.includes(v)}">${esc(l)}</button>`).join('')}</div></div>
+        <div class="sheet-actions"><button type="button" class="btn" id="f-clear">Limpar</button><button type="button" class="btn primary" id="f-ok">Ver resultados</button></div>`);
+      $('sheet').querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => {
+        const f = b.dataset.f, v = b.dataset.v;
+        if (f === 'acesso') draft.acesso = v;
+        else { const key = f === 'esp' ? 'esp' : 'tipos'; draft[key] = draft[key].includes(v) ? draft[key].filter((z) => z !== v) : draft[key].concat(v); }
+        const y = $('sheet').scrollTop; draw(); $('sheet').scrollTop = y;
+      }));
+      $('f-clear').addEventListener('click', () => { draft = { esp: [], acesso: 'todos', tipos: [] }; draw(); });
+      $('f-ok').addEventListener('click', () => { prefs.esp = draft.esp; prefs.acesso = draft.acesso; prefs.tipos = draft.tipos; save(); closeSheet(); render(); });
+    };
+    draw();
+  }
+
+  // ---------- Eventos ----------
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { prefs.tab = t.dataset.tab; save(); render(); }));
+  $('open-place').addEventListener('click', openPlace);
+  $('open-filters').addEventListener('click', openFilters);
+  $('radar').addEventListener('click', (e) => { const b = e.target.closest('.blip'); if (b) openDetalhe(b.dataset.id); });
+  $('active-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    if (b.dataset.rm === 'esp') prefs.esp = prefs.esp.filter((z) => z !== b.dataset.v);
+    if (b.dataset.rm === 'tipo') prefs.tipos = prefs.tipos.filter((z) => z !== b.dataset.v);
+    if (b.dataset.rm === 'acesso') prefs.acesso = 'todos';
+    save(); render();
+  });
+  $('view').addEventListener('click', (e) => {
+    const c = e.target.closest('.card'); if (c) { openDetalhe(c.dataset.id); return; }
+    const d = e.target.closest('[data-day]'); if (d) { calSel = d.dataset.day; render(); return; }
+    const m = e.target.closest('[data-cal]'); if (m) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(m.dataset.cal), 1); render(); }
+  });
+  $('scrim').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+  render();
+
+  // ---------- Dados ----------
+  (async () => {
+    const timer = setTimeout(() => { if (!loaded) $('sync').textContent = 'Não foi possível carregar agora. Reabra a página.'; }, 10000);
+    const db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+    if (!db) {
+      clearTimeout(timer); loaded = true;
+      $('sync').textContent = 'Abra no Claude, com sua conta, para ver a lista';
+      $('view').innerHTML = '<div class="empty" style="margin-top:14px"><p>A lista fica guardada na conta do Claude de quem compartilhou este app. Abra o link estando conectado.</p></div>';
+      return;
+    }
+    db.collection('processos').onSnapshot((snap) => {
+      clearTimeout(timer);
+      processos = snap.docs.map((d) => Object.assign({ _id: d.id }, d.data()));
+      loaded = true; render();
+    }, () => { clearTimeout(timer); loaded = true; $('sync').textContent = 'A lista não pôde ser carregada. Reabra mais tarde.'; render(); });
+    db.doc('meta/status').onSnapshot((s) => { meta = s.exists ? s.data() : null; render(); }, () => {});
+  })();
+}
+</script>
+</body>
+</html>
