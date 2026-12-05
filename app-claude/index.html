@@ -17,7 +17,7 @@
 --bg:light-dark(#FFFFFF,#0A1213);--surface:light-dark(#FFFFFF,#111E20);--ink:light-dark(#0E1B1D,#E6F0F0);--muted:light-dark(#566769,#93A7A9);
 --line:light-dark(#D7E2E2,#22363A);--chip:light-dark(#EEF4F4,#172729);--chip-ink:light-dark(#29393B,#C8D8D9);
 --accent:light-dark(#0B5563,#5CC4D1);--accent-ink:light-dark(#FFFFFF,#062126);--accent-soft:light-dark(#E0EFF1,#12343A);--accent-soft-ink:light-dark(#08424D,#BCE7EC);
---hot:light-dark(#D93A40,#FF6B6F);--hot-soft:light-dark(#FDE7E7,#3A1517);--hot-ink:light-dark(#9E1D23,#FFB3B5);
+--hot:light-dark(#D93A40,#FF6B6F);--sched:light-dark(#F0A92E,#F5B94A);--sched-ink:#2A1A00;--sched-soft:light-dark(#FFF3DC,#3A2A0E);--sched-soft-ink:light-dark(#7A4B00,#FFD58A);--hot-soft:light-dark(#FDE7E7,#3A1517);--hot-ink:light-dark(#9E1D23,#FFB3B5);
 --band:light-dark(#0B5563,#083A43);--band-2:light-dark(#08434E,#062D34);--band-ink:#FFFFFF;--band-muted:#A8D6DB;
 --scrim:rgba(4,20,23,.6);--fd:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;--fb:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -90,9 +90,8 @@ button,input,select{font:inherit;color:inherit}
 <nav class="tabbar">
   <div class="wrap">
     <div class="tabs" role="tablist" aria-label="Situação">
+      <button type="button" class="tab" role="tab" data-tab="todos" aria-selected="true">Todos <span class="n" id="n-todos"></span></button>
       <button type="button" class="tab" role="tab" data-tab="novos" aria-selected="false">Novos <span class="n" id="n-novos"></span></button>
-      <button type="button" class="tab" role="tab" data-tab="abertos" aria-selected="true">Abertos <span class="n" id="n-abertos"></span></button>
-      <button type="button" class="tab" role="tab" data-tab="andamento" aria-selected="false">Andamento <span class="n" id="n-andamento"></span></button>
       <button type="button" class="tab" role="tab" data-tab="calendario" aria-selected="false">Agenda</button>
     </div>
     <div class="active-filters" id="active-filters"></div>
@@ -113,6 +112,14 @@ main{padding:4px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe
 .cd.soon{background:var(--accent);color:var(--accent-ink)}
 .cd.calm{background:var(--accent-soft);color:var(--accent-soft-ink)}
 .cd.word b{font-size:20px}
+.cd.sched{background:var(--sched);color:var(--sched-ink)}
+.cd.end{background:var(--chip);color:var(--muted)}
+.card.end{opacity:.72}
+.card.sched{border-color:var(--sched)}
+.section-label{display:flex;align-items:center;gap:8px}
+.section-label .sw{width:12px;height:12px;border-radius:4px;flex:none}
+.section-label .c{font-family:var(--fb);font-size:14px;font-weight:600;color:var(--muted)}
+.banner.sched{background:var(--sched-soft);color:var(--sched-soft-ink)}
 .cb{padding:12px 14px;display:grid;gap:8px}
 .cb strong{font-size:16px;font-weight:600;line-height:1.3}
 .cb .where{font-size:14px;color:var(--muted)}
@@ -207,9 +214,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   const STORE = 'radar-residencia-v1';
 
   let processos = [], meta = null, loaded = false;
-  let prefs = { cidade: 'Cáceres|MT', raio: 0, esp: [], acesso: 'todos', tipos: [], tab: 'abertos', vistos: {} };
+  let prefs = { cidade: 'Cáceres|MT', raio: 0, esp: [], acesso: 'todos', tipos: [], tab: 'todos', vistos: {} };
   try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') prefs = Object.assign(prefs, s); } catch (e) {}
   if (!prefs.vistos || typeof prefs.vistos !== 'object') prefs.vistos = {};
+  if (!['todos', 'novos', 'calendario'].includes(prefs.tab)) prefs.tab = 'todos';
   function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) {} }
   let calMonth = null, calSel = null;
 
@@ -264,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   }
 
   // ---------- Radar ----------
-  function urg(x) { if (x.sit !== 'aberto') return 'calm'; const n = days(x.p.inscricaoFim); return n === null ? 'calm' : n <= 3 ? 'urgent' : n <= 14 ? 'soon' : 'calm'; }
+  function urg(x) { if (x.sit === 'embreve') return 'sched'; if (x.sit !== 'aberto') return 'calm'; const n = days(x.p.inscricaoFim); return n === null ? 'calm' : n <= 3 ? 'urgent' : n <= 14 ? 'soon' : 'calm'; }
   function renderRadar(all) {
     const ativos = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve');
     const c = cidadeAtual();
@@ -274,7 +282,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     const steps = [300, 600, 1000, 1500, 2000, 2500, 3000, 4000];
     const max = prefs.raio > 0 ? prefs.raio : (steps.find((s) => s >= far) || 4000);
     const R = 132, C = 150;
-    const col = { urgent: '#FF7A7E', soon: '#FFFFFF', calm: '#8FD3DB' };
+    const col = { urgent: '#FF7A7E', soon: '#FFFFFF', calm: '#8FD3DB', sched: '#F5B94A' };
     let rings = '';
     [0.25, 0.5, 0.75, 1].forEach((f, i) => { rings += `<circle cx="${C}" cy="${C}" r="${R * Math.sqrt(f)}" fill="none" stroke="rgba(255,255,255,${i === 3 ? .35 : .16})" stroke-width="1"/>`; });
     const lbl = (f) => Math.round(max * f).toLocaleString('pt-BR') + ' km';
@@ -300,7 +308,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   function contagem(x) {
     const box = (cls, n, txt) => `<span class="cd ${cls}"><b>${n}</b><small>${txt}</small></span>`;
     const word = (cls, w, txt) => `<span class="cd ${cls} word"><b>${w}</b><small>${txt}</small></span>`;
-    if (x.sit === 'embreve') { const n = days(x.p.inscricaoInicio); return box('calm', n, n === 1 ? 'dia para abrir' : 'dias para abrir'); }
+    if (x.sit === 'embreve') { const n = days(x.p.inscricaoInicio); return n === null ? word('sched', 'Breve', 'agendado') : box('sched', n, n === 1 ? 'dia para abrir' : 'dias para abrir'); }
     if (x.sit === 'aberto') {
       const n = days(x.p.inscricaoFim);
       if (n === null) return word('calm', 'Aberto', 'sem prazo');
@@ -309,7 +317,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       return box(cls, n, n === 1 ? 'dia para fechar' : 'dias para fechar');
     }
     if (x.sit === 'andamento') { const n = days(x.p.provaData); return n !== null && n >= 0 ? (n === 0 ? word('urgent', 'Hoje', 'prova') : box(n <= 7 ? 'urgent' : 'soon', n, n === 1 ? 'dia para a prova' : 'dias para a prova')) : word('calm', 'Prova', 'feita'); }
-    return word('', 'Fim', 'encerrado');
+    return word('end', 'Fim', 'encerrado');
   }
   function localTexto(x) {
     const l = x.d.local, n = arr(x.p.locais).length;
@@ -324,15 +332,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     if (TIPOS[p.tipoInstituicao]) tags.push(`<span class="tag">${esc(TIPOS[p.tipoInstituicao])}</span>`);
     const ac = arr(p.acesso).map((a) => ACESSO[a]).filter(Boolean);
     if (ac.length) tags.push(`<span class="tag">${esc(ac.join(' e '))}</span>`);
-    return `<button type="button" class="card" data-id="${esc(p._id)}">${contagem(x)}<span class="cb"><strong>${esc(p.titulo)}</strong><span class="where">${localTexto(x)}</span><span class="tags">${tags.join('')}</span></span></button>`;
+    const cc = x.sit === 'embreve' ? ' sched' : x.sit === 'encerrado' ? ' end' : '';
+    return `<button type="button" class="card${cc}" data-id="${esc(p._id)}">${contagem(x)}<span class="cb"><strong>${esc(p.titulo)}</strong><span class="where">${localTexto(x)}</span><span class="tags">${tags.join('')}</span></span></button>`;
   }
 
   function renderTop(all) {
     const c = cidadeAtual();
     $('place-city').textContent = c.nome + ', ' + c.uf + (prefs.raio > 0 ? ' · até ' + prefs.raio.toLocaleString('pt-BR') + ' km' : '');
     $('n-novos').textContent = all.filter((x) => x.novo).length || '';
-    $('n-abertos').textContent = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve').length || '';
-    $('n-andamento').textContent = all.filter((x) => x.sit === 'andamento').length || '';
+    $('n-todos').textContent = all.length || '';
     document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === prefs.tab)));
     const n = (prefs.esp.length ? 1 : 0) + (prefs.acesso !== 'todos' ? 1 : 0) + (prefs.tipos.length ? 1 : 0);
     $('filter-count').hidden = n === 0; $('filter-count').textContent = n;
@@ -355,17 +363,25 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     if (!loaded) { view.innerHTML = '<p class="summary">Carregando…</p><div class="empty"><p>Buscando os processos seletivos salvos.</p></div>'; return; }
     if (processos.length === 0) { view.innerHTML = '<div class="empty" style="margin-top:14px"><p>Nenhum processo seletivo salvo ainda. A varredura diária vai preencher esta lista.</p></div>'; return; }
     if (prefs.tab === 'calendario') { renderCal(all); return; }
-    let list, intro, vazio;
-    if (prefs.tab === 'novos') { list = all.filter((x) => x.novo); intro = 'Publicados nos últimos 7 dias e ainda não abertos por você'; vazio = 'Nenhum edital novo para os seus filtros. Quando a varredura encontrar um, ele aparece aqui.'; }
-    else if (prefs.tab === 'andamento') { list = all.filter((x) => x.sit === 'andamento'); intro = 'Inscrições encerradas, com prova ou resultado por vir'; vazio = 'Nenhum processo em andamento para os seus filtros.'; }
-    else { list = all.filter((x) => x.sit === 'aberto' || x.sit === 'embreve'); intro = 'Inscrições abertas ou abrindo, do mais perto para o mais longe'; vazio = 'Nenhuma inscrição aberta para os seus filtros. Tente aumentar a distância ou limpar os filtros.'; }
-    if (!list.length) { view.innerHTML = `<p class="summary">${esc(intro)}</p><div class="empty"><p>${esc(vazio)}</p></div>`; return; }
-    let html = `<p class="summary">${list.length} · ${esc(intro)}</p>`;
-    if (prefs.tab === 'abertos') {
-      const ab = list.filter((x) => x.sit === 'aberto'), eb = list.filter((x) => x.sit === 'embreve');
-      html += `<div class="list">${ab.map(cardHtml).join('')}</div>`;
-      if (eb.length) html += `<p class="section-label">Abrem em breve</p><div class="list">${eb.map(cardHtml).join('')}</div>`;
-    } else html += `<div class="list">${list.map(cardHtml).join('')}</div>`;
+    if (prefs.tab === 'novos') {
+      const list = all.filter((x) => x.novo);
+      if (!list.length) { view.innerHTML = '<p class="summary">Publicados nos últimos 7 dias e ainda não abertos por você</p><div class="empty"><p>Nenhum edital novo para os seus filtros. Quando a varredura encontrar um, ele aparece aqui.</p></div>'; return; }
+      view.innerHTML = `<p class="summary">${list.length} · Publicados nos últimos 7 dias e ainda não abertos por você</p><div class="list">${list.map(cardHtml).join('')}</div>`;
+      return;
+    }
+    const GRUPOS = [
+      ['aberto', 'Inscrições abertas', 'var(--accent)'],
+      ['embreve', 'Agendados', 'var(--sched)'],
+      ['andamento', 'Em andamento', 'var(--accent-soft)'],
+      ['encerrado', 'Encerrados', 'var(--line)']
+    ];
+    if (!all.length) { view.innerHTML = '<div class="empty" style="margin-top:14px"><p>Nenhum processo para os seus filtros. Tente aumentar a distância ou limpar os filtros.</p></div>'; return; }
+    let html = `<p class="summary">${all.length} processos, do mais perto para o mais longe dentro de cada grupo</p>`;
+    GRUPOS.forEach(([k, nome, cor]) => {
+      const g = all.filter((x) => x.sit === k);
+      if (!g.length) return;
+      html += `<p class="section-label"><span class="sw" style="background:${cor}"></span>${nome} <span class="c">${g.length}</span></p><div class="list">${g.map(cardHtml).join('')}</div>`;
+    });
     view.innerHTML = html;
   }
 
@@ -419,7 +435,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     const x = { p, d: distancia(p), sit: situacao(p) };
     let banner = '';
     if (x.sit === 'aberto') { const n = days(p.inscricaoFim); banner = n === null ? '<div class="banner info">Inscrições abertas</div>' : `<div class="banner${n <= 3 ? '' : ' info'}">Inscrições fecham ${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em ' + n + ' dias'} (${esc(fmt(p.inscricaoFim))})</div>`; }
-    else if (x.sit === 'embreve') banner = `<div class="banner info">Inscrições abrem em ${esc(fmt(p.inscricaoInicio))}</div>`;
+    else if (x.sit === 'embreve') banner = `<div class="banner sched">Agendado: inscrições abrem em ${esc(fmt(p.inscricaoInicio))}</div>`;
     else if (x.sit === 'andamento') { const n = days(p.provaData); banner = `<div class="banner info">${n !== null && n >= 0 ? 'Inscrições encerradas, prova em ' + esc(fmt(p.provaData)) : 'Inscrições encerradas, aguardando resultado'}</div>`; }
     else banner = '<div class="banner info">Processo encerrado</div>';
     const fact = (label, val) => `<div class="fact"><span>${label}</span><strong>${esc(val || 'Ver edital')}</strong></div>`;
