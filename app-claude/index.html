@@ -17,7 +17,7 @@
 --bg:light-dark(#FFFFFF,#0A1213);--surface:light-dark(#FFFFFF,#111E20);--ink:light-dark(#0E1B1D,#E6F0F0);--muted:light-dark(#566769,#93A7A9);
 --line:light-dark(#D7E2E2,#22363A);--chip:light-dark(#EEF4F4,#172729);--chip-ink:light-dark(#29393B,#C8D8D9);
 --accent:light-dark(#0B5563,#5CC4D1);--accent-ink:light-dark(#FFFFFF,#062126);--accent-soft:light-dark(#E0EFF1,#12343A);--accent-soft-ink:light-dark(#08424D,#BCE7EC);
---hot:light-dark(#D93A40,#FF6B6F);--sched:light-dark(#F0A92E,#F5B94A);--sched-ink:#2A1A00;--sched-soft:light-dark(#FFF3DC,#3A2A0E);--sched-soft-ink:light-dark(#7A4B00,#FFD58A);--hot-soft:light-dark(#FDE7E7,#3A1517);--hot-ink:light-dark(#9E1D23,#FFB3B5);
+--hot:light-dark(#D93A40,#FF6B6F);--open:light-dark(#12805C,#3CC9A0);--open-ink:light-dark(#FFFFFF,#04261B);--prog:light-dark(#2F64D0,#6E9EFF);--prog-ink:light-dark(#FFFFFF,#0A1B3D);--closed:light-dark(#8D999B,#56666A);--closed-ink:light-dark(#FFFFFF,#E6F0F0);--sched:light-dark(#F0A92E,#F5B94A);--sched-ink:#2A1A00;--sched-soft:light-dark(#FFF3DC,#3A2A0E);--sched-soft-ink:light-dark(#7A4B00,#FFD58A);--hot-soft:light-dark(#FDE7E7,#3A1517);--hot-ink:light-dark(#9E1D23,#FFB3B5);
 --band:light-dark(#0B5563,#083A43);--band-2:light-dark(#08434E,#062D34);--band-ink:#FFFFFF;--band-muted:#A8D6DB;
 --scrim:rgba(4,20,23,.6);--fd:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;--fb:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -94,6 +94,7 @@ button,input,select{font:inherit;color:inherit}
       <button type="button" class="tab" role="tab" data-tab="novos" aria-selected="false">Novos <span class="n" id="n-novos"></span></button>
       <button type="button" class="tab" role="tab" data-tab="calendario" aria-selected="false">Agenda</button>
     </div>
+    <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="busca" placeholder="Buscar hospital, sigla ou cidade" aria-label="Buscar processo seletivo" autocomplete="off"></label>
     <div class="active-filters" id="active-filters"></div>
   </div>
 </nav>
@@ -112,12 +113,21 @@ main{padding:4px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe
 .cd.soon{background:var(--accent);color:var(--accent-ink)}
 .cd.calm{background:var(--accent-soft);color:var(--accent-soft-ink)}
 .cd.word b{font-size:20px}
+.cd.open{background:var(--open);color:var(--open-ink)}
 .cd.sched{background:var(--sched);color:var(--sched-ink)}
-.cd.end{background:var(--chip);color:var(--muted)}
-.card.end{opacity:.72}
-.card.sched{border-color:var(--sched)}
+.cd.prog{background:var(--prog);color:var(--prog-ink)}
+.cd.end{background:var(--closed);color:var(--closed-ink)}
+.card.g-aberto{border-color:color-mix(in srgb,var(--open) 45%,var(--line))}
+.card.g-embreve{border-color:color-mix(in srgb,var(--sched) 60%,var(--line))}
+.card.g-andamento{border-color:color-mix(in srgb,var(--prog) 40%,var(--line))}
+.card.g-encerrado{opacity:.8}
+.tag.urg{background:var(--hot);color:#fff;font-weight:700}
+.search{display:flex;align-items:center;gap:8px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 12px;min-height:44px}
+.search input{flex:1;border:0;background:transparent;font-size:16px;min-height:42px;outline:none}
+.search:focus-within{border-color:var(--accent)}
 .section-label{display:flex;align-items:center;gap:8px}
 .section-label .sw{width:12px;height:12px;border-radius:4px;flex:none}
+.gdesc{margin:-4px 2px 10px;font-size:14px;color:var(--muted)}
 .section-label .c{font-family:var(--fb);font-size:14px;font-weight:600;color:var(--muted)}
 .banner.sched{background:var(--sched-soft);color:var(--sched-soft-ink)}
 .cb{padding:12px 14px;display:grid;gap:8px}
@@ -141,8 +151,8 @@ main{padding:4px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe
 .day.sel{background:var(--accent);color:var(--accent-ink);font-weight:700}
 .dots{display:flex;gap:3px;height:6px}
 .dot{width:6px;height:6px;border-radius:3px;display:inline-block}
-.dot.ins{background:var(--hot)}.dot.prova{background:var(--accent)}
-.day.sel .dot.prova{background:var(--accent-ink)}
+.dot.ins{background:var(--open)}.dot.prova{background:var(--prog)}
+.day.sel .dot{box-shadow:0 0 0 1.5px var(--accent-ink)}
 .legend{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 </style>
@@ -219,7 +229,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   if (!prefs.vistos || typeof prefs.vistos !== 'object') prefs.vistos = {};
   if (!['todos', 'novos', 'calendario'].includes(prefs.tab)) prefs.tab = 'todos';
   function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) {} }
-  let calMonth = null, calSel = null;
+  let calMonth = null, calSel = null, busca = '';
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -267,7 +277,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   }
   function itens() {
     return processos.map((p) => { const d = distancia(p); return { p, d, sit: situacao(p), novo: isNovo(p), ok: passaFiltros(p, d) }; })
-      .filter((x) => x.ok)
+      .filter((x) => x.ok && (!busca || norm([x.p.titulo, x.p.instituicao, x.p._id].concat(arr(x.p.locais).map((l) => l && (l.cidade + ' ' + l.uf))).join(' ')).includes(busca)))
       .sort((a, b) => (a.d.km - b.d.km) || ((days(a.p.inscricaoFim) ?? 9999) - (days(b.p.inscricaoFim) ?? 9999)));
   }
 
@@ -282,7 +292,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     const steps = [300, 600, 1000, 1500, 2000, 2500, 3000, 4000];
     const max = prefs.raio > 0 ? prefs.raio : (steps.find((s) => s >= far) || 4000);
     const R = 132, C = 150;
-    const col = { urgent: '#FF7A7E', soon: '#FFFFFF', calm: '#8FD3DB', sched: '#F5B94A' };
+    const col = { urgent: '#FF7A7E', soon: '#7CF0C4', calm: '#7CF0C4', sched: '#F5B94A' };
     let rings = '';
     [0.25, 0.5, 0.75, 1].forEach((f, i) => { rings += `<circle cx="${C}" cy="${C}" r="${R * Math.sqrt(f)}" fill="none" stroke="rgba(255,255,255,${i === 3 ? .35 : .16})" stroke-width="1"/>`; });
     const lbl = (f) => Math.round(max * f).toLocaleString('pt-BR') + ' km';
@@ -311,12 +321,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     if (x.sit === 'embreve') { const n = days(x.p.inscricaoInicio); return n === null ? word('sched', 'Breve', 'agendado') : box('sched', n, n === 1 ? 'dia para abrir' : 'dias para abrir'); }
     if (x.sit === 'aberto') {
       const n = days(x.p.inscricaoFim);
-      if (n === null) return word('calm', 'Aberto', 'sem prazo');
-      const cls = n <= 3 ? 'urgent' : n <= 14 ? 'soon' : 'calm';
-      if (n === 0) return word(cls, 'Hoje', 'último dia');
-      return box(cls, n, n === 1 ? 'dia para fechar' : 'dias para fechar');
+      if (n === null) return word('open', 'Aberto', 'sem prazo');
+      if (n === 0) return word('open', 'Hoje', 'último dia');
+      return box('open', n, n === 1 ? 'dia para fechar' : 'dias para fechar');
     }
-    if (x.sit === 'andamento') { const n = days(x.p.provaData); return n !== null && n >= 0 ? (n === 0 ? word('urgent', 'Hoje', 'prova') : box(n <= 7 ? 'urgent' : 'soon', n, n === 1 ? 'dia para a prova' : 'dias para a prova')) : word('calm', 'Prova', 'feita'); }
+    if (x.sit === 'andamento') { const n = days(x.p.provaData); return n !== null && n >= 0 ? (n === 0 ? word('prog', 'Hoje', 'prova') : box('prog', n, n === 1 ? 'dia para a prova' : 'dias para a prova')) : word('prog', 'Prova', 'feita'); }
     return word('end', 'Fim', 'encerrado');
   }
   function localTexto(x) {
@@ -327,12 +336,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   }
   function cardHtml(x) {
     const p = x.p, tags = [];
+    if (x.sit === 'aberto') { const nf = days(p.inscricaoFim); if (nf !== null && nf <= 3) tags.push('<span class="tag urg">' + (nf === 0 ? 'Fecha hoje' : 'Últimos dias') + '</span>'); }
     if (x.novo) tags.push('<span class="tag new">Novo</span>');
     tags.push(`<span class="tag dist">${esc(x.d.label)}</span>`);
     if (TIPOS[p.tipoInstituicao]) tags.push(`<span class="tag">${esc(TIPOS[p.tipoInstituicao])}</span>`);
     const ac = arr(p.acesso).map((a) => ACESSO[a]).filter(Boolean);
     if (ac.length) tags.push(`<span class="tag">${esc(ac.join(' e '))}</span>`);
-    const cc = x.sit === 'embreve' ? ' sched' : x.sit === 'encerrado' ? ' end' : '';
+    const cc = ' g-' + x.sit;
     return `<button type="button" class="card${cc}" data-id="${esc(p._id)}">${contagem(x)}<span class="cb"><strong>${esc(p.titulo)}</strong><span class="where">${localTexto(x)}</span><span class="tags">${tags.join('')}</span></span></button>`;
   }
 
@@ -370,17 +380,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       return;
     }
     const GRUPOS = [
-      ['aberto', 'Inscrições abertas', 'var(--accent)'],
-      ['embreve', 'Agendados', 'var(--sched)'],
-      ['andamento', 'Em andamento', 'var(--accent-soft)'],
-      ['encerrado', 'Encerrados', 'var(--line)']
+      ['aberto', 'Inscrições abertas', 'var(--open)', 'Dá para se inscrever agora'],
+      ['embreve', 'Agendados', 'var(--sched)', 'As inscrições ainda vão abrir'],
+      ['andamento', 'Em andamento', 'var(--prog)', 'Inscrições fechadas, com prova ou resultado por vir'],
+      ['encerrado', 'Encerrados', 'var(--closed)', 'Processo concluído, mantido para consulta']
     ];
-    if (!all.length) { view.innerHTML = '<div class="empty" style="margin-top:14px"><p>Nenhum processo para os seus filtros. Tente aumentar a distância ou limpar os filtros.</p></div>'; return; }
+    if (!all.length) { view.innerHTML = '<div class="empty" style="margin-top:14px"><p>' + (busca ? 'Nenhum processo encontrado com esse nome. Confira a grafia ou limpe a busca e os filtros.' : 'Nenhum processo para os seus filtros. Tente aumentar a distância ou limpar os filtros.') + '</p></div>'; return; }
     let html = `<p class="summary">${all.length} processos, do mais perto para o mais longe dentro de cada grupo</p>`;
-    GRUPOS.forEach(([k, nome, cor]) => {
+    GRUPOS.forEach(([k, nome, cor, desc]) => {
       const g = all.filter((x) => x.sit === k);
       if (!g.length) return;
-      html += `<p class="section-label"><span class="sw" style="background:${cor}"></span>${nome} <span class="c">${g.length}</span></p><div class="list">${g.map(cardHtml).join('')}</div>`;
+      html += `<p class="section-label"><span class="sw" style="background:${cor}"></span>${nome} <span class="c">${g.length}</span></p><p class="gdesc">${desc}</p><div class="list">${g.map(cardHtml).join('')}</div>`;
     });
     view.innerHTML = html;
   }
@@ -403,7 +413,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     }
     const mes = calMonth.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     const selEv = ev[calSel] || [], selDate = parse(calSel);
-    const lista = selEv.length ? `<div class="list">${selEv.map((z) => `<button type="button" class="card" data-id="${esc(z.x.p._id)}"><span class="cd ${z.kind === 'ins' ? 'urgent' : 'soon'} word"><b>${z.kind === 'ins' ? 'Fim' : 'Prova'}</b><small>${z.kind === 'ins' ? 'inscrição' : 'no dia'}</small></span><span class="cb"><strong>${esc(z.x.p.titulo)}</strong><span class="where">${localTexto(z.x)}</span></span></button>`).join('')}</div>`
+    const lista = selEv.length ? `<div class="list">${selEv.map((z) => `<button type="button" class="card" data-id="${esc(z.x.p._id)}"><span class="cd ${z.kind === 'ins' ? 'open' : 'prog'} word"><b>${z.kind === 'ins' ? 'Fim' : 'Prova'}</b><small>${z.kind === 'ins' ? 'inscrição' : 'no dia'}</small></span><span class="cb"><strong>${esc(z.x.p.titulo)}</strong><span class="where">${localTexto(z.x)}</span></span></button>`).join('')}</div>`
       : '<div class="empty"><p>Nenhum prazo nesse dia para os seus filtros.</p></div>';
     const arrow = (d, l, path) => `<button type="button" class="icon-btn" data-cal="${d}" aria-label="${l}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
     $('view').innerHTML = `<div class="cal"><div class="cal-head">${arrow(-1, 'Mês anterior', 'm15 18-6-6 6-6')}<strong>${esc(mes)}</strong>${arrow(1, 'Próximo mês', 'm9 18 6-6-6-6')}</div>
@@ -502,6 +512,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   // ---------- Eventos ----------
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { prefs.tab = t.dataset.tab; save(); render(); }));
   $('open-place').addEventListener('click', openPlace);
+  $('busca').addEventListener('input', (e) => { busca = norm(e.target.value); render(); });
   $('open-filters').addEventListener('click', openFilters);
   $('radar').addEventListener('click', (e) => { const b = e.target.closest('.blip'); if (b) openDetalhe(b.dataset.id); });
   $('active-filters').addEventListener('click', (e) => {
